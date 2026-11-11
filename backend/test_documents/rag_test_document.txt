@@ -1,0 +1,7 @@
+﻿Agentic AI Work Management System
+
+This document describes the autonomous work management system. The system uses multiple intelligent agents for task allocation, monitoring, progress tracking, and employee performance analysis. A retrieval augmented generation component stores document chunks and their vector embeddings in PostgreSQL using pgvector.
+
+The task allocation agent uses skill matching, workload capacity, historical performance, and historical reward to support task assignment. The monitoring agent uses anomaly detection and threshold based rules to identify task and project risks. The performance agent uses a Random Forest model with SHAP explanations to interpret model predictions.
+
+The RAG component extracts text from documents, divides the text into overlapping chunks, generates 384 dimensional embeddings using all-MiniLM-L6-v2, and stores the chunks and embeddings in PostgreSQL for later similarity based retrieval.
