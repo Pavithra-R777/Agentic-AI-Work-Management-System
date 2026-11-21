@@ -29,6 +29,7 @@ import KnowledgeCentrePage from './pages/KnowledgeCentrePage'
 import AIAgentsPage from './pages/AIAgentsPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
+import EmployeeLoginModal from './pages/EmployeeLoginModal'
 
 const navigation = [
   { name: 'Overview', icon: LayoutDashboard },
@@ -49,6 +50,21 @@ const defaultAgents = [
 
 function App() {
   const [activePage, setActivePage] = useState('Overview')
+  const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('current_user')
+      return saved ? JSON.parse(saved) : { name: 'Manager', role: 'manager', title: 'Administrator' }
+    } catch {
+      return { name: 'Manager', role: 'manager', title: 'Administrator' }
+    }
+  })
+
+  function handleSwitchUser(user) {
+    localStorage.setItem('current_user', JSON.stringify(user))
+    setCurrentUser(user)
+    setActivePage('Overview')
+  }
   const [backendStatus, setBackendStatus] = useState('Checking...')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -122,7 +138,13 @@ function App() {
           </p>
 
           <nav className="space-y-1">
-            {navigation.map(item => {
+            {navigation
+              .filter(item =>
+                currentUser.role === 'employee'
+                  ? ['Overview', 'Tasks', 'Knowledge Centre'].includes(item.name)
+                  : true
+              )
+              .map(item => {
               const Icon = item.icon
               const selected = activePage === item.name
               return (
@@ -158,16 +180,20 @@ function App() {
             <Settings size={18} /> Settings
           </button>
 
-          <div className="border-t border-slate-800 pt-4 mt-3 flex items-center gap-3 px-2">
-            <div className="w-9 h-9 rounded-full bg-violet-500/20 text-violet-300 flex items-center justify-center font-semibold">
-              M
+          <button
+            onClick={() => setAuthModalOpen(true)}
+            className="w-full border-t border-slate-800 pt-4 mt-3 flex items-center gap-3 px-2 text-left hover:bg-slate-800/40 rounded-lg pb-1 transition"
+            title="Employee Login / Switch Account"
+          >
+            <div className="w-9 h-9 rounded-full bg-violet-500/20 text-violet-300 flex items-center justify-center font-semibold uppercase">
+              {currentUser.name?.[0] || 'M'}
             </div>
-            <div>
-              <p className="text-sm font-medium">Manager</p>
-              <p className="text-xs text-slate-500">Administrator</p>
+            <div className="min-w-0">
+              <p className="text-sm font-medium truncate">{currentUser.name}</p>
+              <p className="text-xs text-slate-500">{currentUser.title}</p>
             </div>
-            <ChevronDown size={16} className="ml-auto text-slate-500" />
-          </div>
+            <ChevronDown size={16} className="ml-auto text-slate-500 shrink-0" />
+          </button>
         </div>
       </aside>
 
@@ -493,6 +519,12 @@ function App() {
           </footer>
         </div>
       </main>
+      <EmployeeLoginModal
+        open={authModalOpen}
+        currentUser={currentUser}
+        onClose={() => setAuthModalOpen(false)}
+        onSwitchUser={handleSwitchUser}
+      />
     </div>
   )
 }

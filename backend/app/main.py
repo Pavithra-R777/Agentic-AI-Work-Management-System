@@ -11,6 +11,7 @@ from app.models.notification import Notification
 from app.models.performance import Performance
 from app.models.knowledge_document import KnowledgeDocument
 from app.models.knowledge_document_chunk import KnowledgeDocumentChunk
+from app.models.auth_user import AuthUser
 from app.api.employees import router as employee_router
 from app.api.projects import router as project_router
 from app.api.tasks import router as task_router
@@ -28,6 +29,7 @@ from app.api import agent_activity
 from app.api import notifications
 from app.api import reports
 from app.api import knowledge_centre
+from app.api import auth
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -52,6 +54,7 @@ app.include_router(agent_activity.router)
 app.include_router(notifications.router)
 app.include_router(reports.router)
 app.include_router(knowledge_centre.router)
+app.include_router(auth.router)
 
 app.add_middleware(
     CORSMiddleware,
