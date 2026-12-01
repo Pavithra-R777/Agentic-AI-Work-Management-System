@@ -15,6 +15,7 @@ const SUB_TABS = [
   { id: 'monitoring', label: 'Monitoring & Progress', icon: Activity },
   { id: 'performance', label: 'Performance + SHAP', icon: TrendingUp },
   { id: 'langgraph', label: 'Queries', icon: Workflow },
+  { id: 'autonomous', label: 'Autonomous Run', icon: Zap },
 ]
 
 export default function AIAgentsPage({ tasks, projects, employees, onRefresh }) {
@@ -57,6 +58,10 @@ export default function AIAgentsPage({ tasks, projects, employees, onRefresh }) 
   const [execPriority, setExecPriority] = useState('Medium')
   const [execActions, setExecActions] = useState('Notify manager\nRebalance workload')
   const [execResult, setExecResult] = useState(null)
+
+  // Autonomous workflow
+  const [autoQuery, setAutoQuery] = useState('')
+  const [autoResult, setAutoResult] = useState(null)
 
   useEffect(() => {
     if (tab === 'monitoring') {
@@ -184,6 +189,38 @@ export default function AIAgentsPage({ tasks, projects, employees, onRefresh }) 
         }),
       })
       setLgResult(res)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runAutonomousWorkflow(e) {
+    e.preventDefault()
+    if (!autoQuery.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      const res = await apiRequest('/agents/langgraph/run', {
+        method: 'POST',
+        body: JSON.stringify({
+          query: autoQuery.trim(),
+          top_k: 5,
+          task_id: allocTaskId ? Number(allocTaskId) : null,
+          project_id: progProjectId ? Number(progProjectId) : null,
+          employee_id: perfForm.employee_id ? Number(perfForm.employee_id) : null,
+          attendance_consistency: Number(perfForm.attendance_consistency),
+          task_completion_timeliness: Number(perfForm.task_completion_timeliness),
+          peer_feedback_score: Number(perfForm.peer_feedback_score),
+          stakeholder_feedback_sentiment: Number(perfForm.stakeholder_feedback_sentiment),
+          task_delays: Number(perfForm.task_delays),
+          punctuality_rate: Number(perfForm.punctuality_rate),
+          workload_balance: Number(perfForm.workload_balance),
+        }),
+      })
+      setAutoResult(res)
+      await onRefresh()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -452,6 +489,70 @@ export default function AIAgentsPage({ tasks, projects, employees, onRefresh }) 
         </div>
       )}
 
+      {tab === 'autonomous' && (
+        <div className="space-y-5">
+          <div className="bg-[#0c1424] border border-cyan-500/20 rounded-xl p-5">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center">
+                <Workflow className="text-cyan-400" size={20} />
+              </div>
+              <div>
+                <h3 className="font-semibold">Autonomous Work Management</h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  LangGraph routes the request through the relevant agents, combines their results,
+                  makes a decision, and executes safe database actions.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={runAutonomousWorkflow} className="space-y-3">
+              <textarea
+                rows={3}
+                value={autoQuery}
+                onChange={e => setAutoQuery(e.target.value)}
+                placeholder="Example: Analyze the current project risks, check progress, and decide what action should be taken."
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+              />
+              <button
+                type="submit"
+                disabled={busy || !autoQuery.trim()}
+                className="flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm px-5 py-2.5 rounded-lg disabled:opacity-50"
+              >
+                <Play size={15} /> {busy ? 'Running agents...' : 'Run Autonomous Workflow'}
+              </button>
+            </form>
+          </div>
+
+          {autoResult && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <StatusCard label="Mode" value={autoResult.mode || '—'} />
+                <StatusCard label="Agents Used" value={autoResult.actions?.join(', ') || '—'} />
+                <StatusCard label="Decision" value={autoResult.decision_result?.decision || '—'} />
+                <StatusCard label="Priority" value={autoResult.decision_result?.priority || '—'} />
+              </div>
+
+              <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-5">
+                <h3 className="font-semibold mb-3">Autonomous Response</h3>
+                <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
+                  {autoResult.response || 'No response returned.'}
+                </p>
+              </div>
+
+              <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-5">
+                <h3 className="font-semibold mb-3">Decision Reasoning</h3>
+                <KeyValueGrid data={autoResult.decision_result || {}} />
+              </div>
+
+              <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-5">
+                <h3 className="font-semibold mb-3">Action Executor</h3>
+                <KeyValueGrid data={autoResult.action_execution_result || {}} />
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {tab === 'langgraph' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <form onSubmit={runLangGraph} className="bg-[#0c1424] border border-slate-800 rounded-xl p-5 space-y-4">
@@ -509,6 +610,15 @@ export default function AIAgentsPage({ tasks, projects, employees, onRefresh }) 
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+function StatusCard({ label, value }) {
+  return (
+    <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-4">
+      <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-sm font-semibold text-cyan-400 mt-2 break-words">{value}</p>
     </div>
   )
 }
