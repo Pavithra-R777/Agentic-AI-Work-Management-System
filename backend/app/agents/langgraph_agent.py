@@ -505,7 +505,7 @@ class LangGraphAgent:
             ):
 
                 state["response"] = (
-                    "Gemini is currently unavailable. "
+                    "The local Ollama model is currently unavailable. "
                     "Displaying the most relevant "
                     "information retrieved from the "
                     "local RAG knowledge base.\n\n"
