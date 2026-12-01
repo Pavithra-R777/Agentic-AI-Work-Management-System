@@ -24,15 +24,16 @@ export default function KnowledgeCentrePage() {
   const [searching, setSearching] = useState(false)
   const [asking, setAsking] = useState(false)
   const [chunks, setChunks] = useState([])
-  const [ragAnswer, setRagAnswer] = useState(null)
+  const [ragAnswer, setRagAnswer] = useState(null)\n  const [llmStatus, setLlmStatus] = useState(null)
 
   async function loadKnowledge() {
     setLoading(true)
     setError('')
     try {
-      const [sumRes, docsRes] = await Promise.all([
+      const [sumRes, docsRes, llmRes] = await Promise.all([
         apiRequest('/knowledge-centre/summary').catch(() => null),
         apiRequest('/knowledge-centre/documents').catch(() => []),
+        apiRequest('/agents/rag-llm/status').catch(() => null),
       ])
       setSummary(sumRes)
       setDocuments(Array.isArray(docsRes) ? docsRes : docsRes?.documents || [])
@@ -204,7 +205,7 @@ export default function KnowledgeCentrePage() {
       </form>
 
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-4">
             <p className="text-xs text-slate-400">Documents</p>
             <p className="text-2xl font-bold mt-2">
@@ -218,9 +219,17 @@ export default function KnowledgeCentrePage() {
             </p>
           </div>
           <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-4">
-            <p className="text-xs text-slate-400">Categories / Status</p>
+            <p className="text-xs text-slate-400">RAG Status</p>
             <p className="text-sm font-semibold text-cyan-400 mt-3">
-              {summary.status || 'pgvector Ready'}
+              {summary.rag_status || 'Active'}
+            </p>
+          </div>
+          <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-4">
+            <p className="text-xs text-slate-400">Local LLM</p>
+            <p className={`text-sm font-semibold mt-3 ${llmStatus?.model_installed ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {llmStatus?.model_installed
+                ? `Ready · ${llmStatus.configured_model}`
+                : 'Ollama/model not ready'}
             </p>
           </div>
         </div>
