@@ -7,6 +7,7 @@ import {
   Play,
   AlertCircle,
   CheckCircle2,
+  Zap,
 } from 'lucide-react'
 import { apiRequest } from '../api/client'
 
