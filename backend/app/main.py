@@ -30,13 +30,16 @@ from app.api import notifications
 from app.api import reports
 from app.api import knowledge_centre
 from app.api import auth
+from app.agents.llm_agent import LLMAgent
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Agentic AI Work Management System",
     description="Autonomous multi-agent work management platform",
-    version="1.0.0"
+    version="1.1.0"
 )
+
 app.include_router(employee_router)
 app.include_router(project_router)
 app.include_router(task_router)
@@ -58,24 +61,27 @@ app.include_router(auth.router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
 @app.get("/")
 def home():
     return {
-        "message": "Agentic AI Work Management Backend is Running!"
+        "message": "Agentic AI Work Management Backend is Running!",
+        "version": "1.1.0",
+        "llm_provider": "Ollama (local)",
     }
 
 
 @app.get("/health")
 def health_check():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
+
+
 @app.get("/db-health")
 def database_health():
     try:
@@ -84,3 +90,31 @@ def database_health():
         return {"database": "connected"}
     except Exception as e:
         return {"database": "disconnected", "error": str(e)}
+
+
+@app.get("/system-status")
+def system_status():
+    db_status = "connected"
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception:
+        db_status = "disconnected"
+
+    llm_status = LLMAgent(timeout_ms=5000).health_check()
+
+    return {
+        "backend": "healthy",
+        "database": db_status,
+        "local_llm": llm_status,
+        "agents": {
+            "task_allocation": "ready",
+            "monitoring": "ready",
+            "progress_monitoring": "ready",
+            "performance": "ready",
+            "rag": "ready",
+            "decision": "ready",
+            "action_executor": "ready",
+            "langgraph": "ready",
+        },
+    }
