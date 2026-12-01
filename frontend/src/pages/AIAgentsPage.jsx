@@ -104,7 +104,7 @@ export default function AIAgentsPage({ tasks, projects, employees, onRefresh }) 
           outcome: fbOutcome,
         }),
       })
-      setFbMsg('Feedback recorded and agent epsilon/policy updated.')
+      setFbMsg('Feedback recorded and stored as historical reward for future allocation scoring.')
     } catch (err) {
       setError(err.message)
     } finally {
