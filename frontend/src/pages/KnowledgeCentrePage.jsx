@@ -15,7 +15,7 @@ export default function KnowledgeCentrePage() {
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [processingId, setProcessingId] = useState(null)
+  const [processingId, setProcessingId] = useState(null)\n  const [uploading, setUploading] = useState(false)\n  const [selectedFile, setSelectedFile] = useState(null)
   const [processMsg, setProcessMsg] = useState('')
 
   const [query, setQuery] = useState('')
@@ -46,6 +46,42 @@ export default function KnowledgeCentrePage() {
   useEffect(() => {
     loadKnowledge()
   }, [])
+
+  async function handleUpload(e) {
+    e.preventDefault()
+    if (!selectedFile) return
+
+    setUploading(true)
+    setError('')
+    setProcessMsg('')
+
+    try {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/agents/rag/upload`,
+        { method: 'POST', body: formData }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Document upload failed')
+      }
+
+      setProcessMsg(
+        `Uploaded ${data.filename}. Click "Process RAG" to index it.`
+      )
+      setSelectedFile(null)
+      e.target.reset()
+      await loadKnowledge()
+    } catch (err) {
+      setError(err.message || 'Document upload failed')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function handleProcessDoc(docId) {
     setProcessingId(docId)
@@ -112,7 +148,7 @@ export default function KnowledgeCentrePage() {
         <div>
           <h1 className="text-2xl font-bold">Knowledge Centre & RAG</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Process documents into pgvector embeddings and query with RAG + Gemini
+            Upload documents, index them with pgvector, and ask grounded questions using a local LLM
           </p>
         </div>
         <button
@@ -137,6 +173,35 @@ export default function KnowledgeCentrePage() {
           <span>{processMsg}</span>
         </div>
       )}
+
+      <form
+        onSubmit={handleUpload}
+        className="bg-[#0c1424] border border-cyan-500/20 rounded-xl p-5"
+      >
+        <div className="flex flex-col md:flex-row md:items-end gap-3">
+          <div className="flex-1">
+            <label className="block text-xs text-slate-400 mb-1.5">
+              Add Knowledge Document
+            </label>
+            <input
+              type="file"
+              accept=".txt,.md,.pdf,.docx"
+              onChange={e => setSelectedFile(e.target.files?.[0] || null)}
+              className="w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-xs file:text-slate-200"
+            />
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              Supported: TXT, MD, PDF, DOCX · Maximum 10 MB
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={uploading || !selectedFile}
+            className="bg-violet-500 hover:bg-violet-400 text-white font-semibold text-sm px-4 py-2.5 rounded-lg disabled:opacity-50"
+          >
+            {uploading ? 'Uploading...' : 'Upload Document'}
+          </button>
+        </div>
+      </form>
 
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
