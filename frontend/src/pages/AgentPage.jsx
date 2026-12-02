@@ -59,6 +59,55 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
     }
   }
 
+  function renderHumanResult() {
+    if (!result) return null
+    if (type === 'Progress Monitoring' && result.progress) {
+      const p = result.progress
+      const risk = result.deadline_risk || {}
+      const status = result.overall_status || 'In Progress'
+      return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              ['Completion', `${p.completion_percentage}%`],
+              ['Total Tasks', p.total_tasks],
+              ['Completed', p.completed_tasks],
+              ['Overdue', result.delays?.overdue_tasks || 0],
+            ].map(([label,value]) => <div key={label} className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-semibold mt-1">{value}</p></div>)}
+          </div>
+          <div className="p-4 bg-slate-900 rounded-lg">
+            <p className="text-xs text-slate-500">Project status</p>
+            <p className="font-semibold mt-1">{status}</p>
+            <p className="text-xs text-slate-400 mt-2">{risk.reason || 'Progress is being monitored.'}</p>
+          </div>
+          {result.bottlenecks?.length > 0 && <div className="p-4 bg-red-500/5 border border-red-500/20 rounded-lg"><p className="text-sm font-semibold text-red-300">Tasks needing attention</p>{result.bottlenecks.map(b => <p key={b.task_id} className="text-xs text-slate-300 mt-2">{b.task_title} — {b.reasons.join(', ')}</p>)}</div>}
+        </div>
+      )
+    }
+    if (type === 'Monitoring' && result.task_monitoring) {
+      const t = result.task_monitoring
+      const p = result.project_monitoring || {}
+      return (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Tasks monitored</p><p className="text-xl font-semibold">{t.total_tasks ?? t.monitored_tasks ?? '-'}</p></div>
+          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Tasks at risk</p><p className="text-xl font-semibold">{t.tasks_at_risk ?? t.risk_count ?? '-'}</p></div>
+          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Projects monitored</p><p className="text-xl font-semibold">{p.total_projects ?? p.monitored_projects ?? '-'}</p></div>
+          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Project risks</p><p className="text-xl font-semibold">{p.projects_at_risk ?? p.risk_count ?? '-'}</p></div>
+        </div>
+      )
+    }
+    if (type === 'Performance + SHAP') {
+      return (
+        <div className="p-4 bg-slate-900 rounded-lg">
+          <p className="font-semibold">Performance model</p>
+          <p className="text-sm text-slate-400 mt-2">{result.status || result.message || 'Model status retrieved successfully.'}</p>
+          <p className="text-xs text-slate-500 mt-2">Detailed employee evaluation and SHAP explanations are stored in the performance history.</p>
+        </div>
+      )
+    }
+    return {renderHumanResult()}
+  }
+
   return (
     <div className="space-y-6">
       <div>
