@@ -41,7 +41,7 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
           body: JSON.stringify({ query: query || 'Analyze current work risks and decide what action should be taken.' }),
         })
       } else if (type === 'Action Executor') {
-        data = await apiRequest('/autonomous/run', { method: 'POST' })
+        data = await apiRequest('/autonomous/run-cycle', { method: 'POST' })
       } else if (type === 'RAG') {
         data = await apiRequest('/agents/rag-llm/query', {
           method: 'POST',
