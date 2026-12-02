@@ -87,12 +87,31 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
     if (type === 'Monitoring' && result.task_monitoring) {
       const t = result.task_monitoring
       const p = result.project_monitoring || {}
+      const risks = (t.results || []).filter(r => r.monitoring_status === 'Risk Detected')
       return (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Tasks monitored</p><p className="text-xl font-semibold">{t.total_tasks ?? t.monitored_tasks ?? '-'}</p></div>
-          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Tasks at risk</p><p className="text-xl font-semibold">{t.tasks_at_risk ?? t.risk_count ?? '-'}</p></div>
-          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Projects monitored</p><p className="text-xl font-semibold">{p.total_projects ?? p.monitored_projects ?? '-'}</p></div>
-          <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Project risks</p><p className="text-xl font-semibold">{p.projects_at_risk ?? p.risk_count ?? '-'}</p></div>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Tasks monitored</p><p className="text-xl font-semibold">{t.total_tasks ?? 0}</p></div>
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Tasks at risk</p><p className="text-xl font-semibold">{t.tasks_with_risks ?? 0}</p></div>
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Projects monitored</p><p className="text-xl font-semibold">{p.total_projects ?? 0}</p></div>
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Project risks</p><p className="text-xl font-semibold">{p.projects_with_risks ?? 0}</p></div>
+          </div>
+          <div className="p-4 bg-slate-900 rounded-lg">
+            <p className="text-sm font-semibold">Monitoring status</p>
+            <p className="text-xs text-slate-400 mt-1">Isolation Forest: {t.isolation_forest_status || 'Not available'} · Statistical anomalies: {t.statistical_anomalies ?? 0}</p>
+          </div>
+          {risks.length > 0 && (
+            <div className="p-4 bg-red-500/5 border border-red-500/20 rounded-lg">
+              <p className="text-sm font-semibold text-red-300">Tasks needing attention</p>
+              {risks.slice(0, 10).map(r => (
+                <div key={r.task_id} className="mt-3 border-t border-slate-800 pt-3">
+                  <p className="text-sm text-white">{r.task_title} · {r.overall_severity}</p>
+                  <p className="text-xs text-slate-400 mt-1">{r.detected_risks?.map(x => x.description).join(' ') || 'Risk detected.'}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {risks.length === 0 && <p className="text-sm text-emerald-300">No current task risks were detected.</p>}
         </div>
       )
     }
@@ -105,7 +124,7 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
         </div>
       )
     }
-    return renderHumanResult()
+    return <pre className="whitespace-pre-wrap text-xs text-slate-300 overflow-auto">{JSON.stringify(result, null, 2)}</pre>
   }
 
   return (
