@@ -71,7 +71,7 @@ class AutonomousMonitorAgent:
                 if stagnant: reasons.append("no recent progress update")
                 if calendar_conflict: reasons.append("assigned employee has planned leave during the task window")
                 reason="; ".join(reasons)
-                self._notify(employee_id,f"Autonomous task warning: {task.title}",f"{reason}. Remaining days: {risk['days_remaining']}; progress: {progress:.0f}%.","Autonomous Risk Warning")
+                self._notify(employee_id,f"Autonomous task warning: {task.title}",f"{reason}. Time remaining: {risk.get('hours_remaining')} hour(s); progress: {progress:.0f}%.","Autonomous Risk Warning")
                 self.db.add(AgentActivity(agent_name="Autonomous Monitoring Agent",activity_type="risk_analysis",description=f"Analyzed '{task.title}' and detected {risk['risk']} risk",task_id=task.id,employee_id=employee_id,project_id=task.project_id,activity_result={"risk":risk,"progress_percent":progress,"calendar_conflict":calendar_conflict,"stagnant":stagnant,"analyzed_at":now.isoformat()},status="Completed"))
 
             should_reallocate=bool(
