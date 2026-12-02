@@ -45,7 +45,28 @@ def create_project(
 @router.get("/", response_model=list[ProjectResponse])
 def get_projects(db: Session = Depends(get_db)):
     projects = db.query(Project).all()
-    return projects
+    output = []
+    for project in projects:
+        task_count = db.query(Task).filter(Task.project_id == project.id).count()
+        completed_count = db.query(Task).filter(
+            Task.project_id == project.id,
+            Task.status.in_(["Completed", "completed"])
+        ).count()
+        progress = round((completed_count / task_count) * 100, 1) if task_count else 0.0
+        output.append({
+            "id": project.id,
+            "name": project.name,
+            "description": project.description,
+            "status": "Completed" if task_count and completed_count == task_count else project.status,
+            "priority": project.priority,
+            "start_date": project.start_date,
+            "deadline": project.deadline,
+            "manager_id": project.manager_id,
+            "task_count": task_count,
+            "completed_task_count": completed_count,
+            "progress_percent": progress,
+        })
+    return output
 
 
 # Retrieve one project using ID
