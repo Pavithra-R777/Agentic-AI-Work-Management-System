@@ -9,6 +9,22 @@ from app.schemas.task import TaskCreate, TaskResponse
 from app.schemas.task_update import TaskUpdate
 from app.models.task_assignment import TaskAssignment
 from app.models.agent_activity import AgentActivity
+
+
+def sync_project_status(db: Session, project_id: int):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project or project.status in ["On Hold", "Cancelled", "cancelled"]:
+        return
+    task_count = db.query(Task).filter(Task.project_id == project_id).count()
+    completed_count = db.query(Task).filter(
+        Task.project_id == project_id,
+        Task.status.in_(["Completed", "completed"])
+    ).count()
+    if task_count > 0 and completed_count == task_count:
+        project.status = "Completed"
+    elif completed_count < task_count and project.status == "Completed":
+        project.status = "In Progress"
+
 router = APIRouter(
     prefix="/tasks",
     tags=["Tasks"]
@@ -97,6 +113,7 @@ def update_task(
     for key, value in update_data.items():
         setattr(task, key, value)
 
+    sync_project_status(db, task.project_id)
     db.commit()
     db.refresh(task)
 
@@ -132,10 +149,12 @@ def delete_task(
             detail="Cannot delete task because related records exist"
         )
 
-    db.delete(task)
+    # Preserve audit history by marking the task cancelled instead of physically deleting it.
+    task.status = "Cancelled"
+    sync_project_status(db, task.project_id)
     db.commit()
 
     return {
-        "message": "Task deleted successfully",
+        "message": "Task cancelled and removed from active work",
         "task_id": task_id
     }
