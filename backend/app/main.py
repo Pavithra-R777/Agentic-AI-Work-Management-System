@@ -15,7 +15,6 @@ from app.models.knowledge_document import KnowledgeDocument
 from app.models.knowledge_document_chunk import KnowledgeDocumentChunk
 from app.models.auth_user import AuthUser
 from app.models.employee_leave import EmployeeLeave
-from app.models.employee_leave import EmployeeLeave
 from app.api.employees import router as employee_router
 from app.api.projects import router as project_router
 from app.api.tasks import router as task_router
@@ -40,9 +39,6 @@ from app.api import task_progress
 from app.api import agent_decisions
 from app.api import work_tasks
 from app.autonomous_scheduler import autonomous_loop
-from app.api import employee_leaves
-from app.api import autonomous
-from app.api import work_dashboard
 from app.agents.llm_agent import LLMAgent
 
 Base.metadata.create_all(bind=engine)
@@ -81,9 +77,6 @@ app.include_router(autonomous.router)
 app.include_router(task_progress.router)
 app.include_router(agent_decisions.router)
 app.include_router(work_tasks.router)
-app.include_router(employee_leaves.router)
-app.include_router(autonomous.router)
-app.include_router(work_dashboard.router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -149,5 +142,5 @@ def system_status():
 
 
 @app.on_event("startup")
-def start_autonomous_monitor():
-    autonomous.start_background_monitor()
+async def start_autonomous_monitor():
+    asyncio.create_task(autonomous_loop())
