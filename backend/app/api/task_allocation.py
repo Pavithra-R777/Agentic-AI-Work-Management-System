@@ -8,6 +8,7 @@ from app.models.task_assignment import TaskAssignment
 from app.models.employee import Employee
 from app.models.task import Task
 from app.models.agent_activity import AgentActivity
+from app.models.notification import Notification
 
 from app.schemas.task_allocation import (
     TaskAllocationResponse,
@@ -33,6 +34,16 @@ def allocate_task(
         return result
 
     except ValueError as error:
+        task = db.query(Task).filter(Task.id == task_id).first()
+        if task and task.project and task.project.manager_id:
+            db.add(Notification(
+                employee_id=task.project.manager_id,
+                title="Manager action required: task not allocated",
+                message=f"Task '{task.title}' could not be automatically allocated because no eligible employee was available. Please manually assign an active employee.",
+                notification_type="Allocation Warning",
+                is_read=False,
+            ))
+            db.commit()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error)
