@@ -42,7 +42,7 @@ class EpsilonGreedyTaskAllocationAgent:
         active=db.query(TaskAssignment).filter(TaskAssignment.task_id==task_id,TaskAssignment.assignment_status.in_(["Assigned","In Progress"])).order_by(TaskAssignment.assigned_at.desc()).first()
         if active and not force_reallocation: raise ValueError("This task already has an active assignment")
         excluded=exclude_employee_ids or set()
-        eligible=[e for e in db.query(Employee).filter(Employee.availability.is_(True)).all() if e.id not in excluded and (e.current_workload or 0)<(e.max_workload or 0) and TimeAwareness.available_for_task(db,e.id,task)]
+        eligible=[e for e in db.query(Employee).filter(Employee.availability.is_(True), Employee.employment_status == "Active").all() if e.id not in excluded and (e.current_workload or 0)<(e.max_workload or 0) and TimeAwareness.available_for_task(db,e.id,task)]
         if not eligible: raise ValueError("No eligible employees are available for this task window")
         scored=[{"employee":e,"score_details":self.calculate_allocation_score(db,e,task)} for e in eligible]
         explore=random.random()<self.epsilon
