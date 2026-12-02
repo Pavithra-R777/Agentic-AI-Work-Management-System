@@ -5,6 +5,7 @@ from app.database.database import get_db
 from app.models.task_assignment import TaskAssignment
 from app.models.task import Task
 from app.models.employee import Employee
+from app.agents.time_awareness import TimeAwareness
 from app.schemas.task_assignment import (
     TaskAssignmentCreate,
     TaskAssignmentUpdate,
@@ -63,6 +64,57 @@ def create_task_assignment(
 
     return new_assignment
 
+
+
+@router.post("/reassign/{task_id}/{employee_id}")
+def reassign_task(task_id: int, employee_id: int, db: Session = Depends(get_db)):
+    task = db.query(Task).filter(Task.id == task_id).first()
+    employee = db.query(Employee).filter(
+        Employee.id == employee_id,
+        Employee.availability.is_(True),
+        Employee.employment_status == "Active",
+    ).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if not employee:
+        raise HTTPException(status_code=400, detail="Employee is not active or available")
+
+    active = db.query(TaskAssignment).filter(
+        TaskAssignment.task_id == task_id,
+        TaskAssignment.assignment_status.in_(["Assigned", "In Progress"])
+    ).order_by(TaskAssignment.assigned_at.desc()).first()
+
+    if active and active.employee_id == employee_id:
+        raise HTTPException(status_code=409, detail="Employee is already assigned")
+
+    if not TimeAwareness.available_for_task(db, employee_id, task):
+        raise HTTPException(status_code=400, detail="Employee is not available for this task window")
+
+    if active and active.employee and (active.employee.current_workload or 0) > 0:
+        active.employee.current_workload -= 1
+        active.assignment_status = "Reassigned"
+
+    new_assignment = TaskAssignment(
+        task_id=task_id,
+        employee_id=employee_id,
+        assignment_status="Assigned",
+        allocation_score=None,
+    )
+    employee.current_workload = (employee.current_workload or 0) + 1
+    db.add(new_assignment)
+    db.add(AgentActivity(
+        agent_name="Manager",
+        activity_type="manual_reassignment",
+        description=f"Task '{task.title}' manually reassigned to {employee.name}",
+        task_id=task_id,
+        employee_id=employee_id,
+        project_id=task.project_id,
+        activity_result={"decision":"MANUAL_REASSIGN","employee_id":employee_id},
+        status="Completed",
+    ))
+    db.commit()
+    db.refresh(new_assignment)
+    return {"message":"Task reassigned successfully","assignment_id":new_assignment.id,"employee_id":employee_id}
 
 @router.get("/", response_model=list[TaskAssignmentResponse])
 def get_task_assignments(db: Session = Depends(get_db)):
