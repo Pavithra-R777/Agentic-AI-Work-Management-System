@@ -20,6 +20,8 @@ import {
   Zap,
   TrendingUp,
   RefreshCw,
+  CalendarDays,
+  Workflow,
 } from 'lucide-react'
 import { apiRequest } from './api/client'
 import ProjectsPage from './pages/ProjectsPage'
@@ -27,6 +29,8 @@ import EmployeesPage from './pages/EmployeesPage'
 import TasksPage from './pages/TasksPage'
 import KnowledgeCentrePage from './pages/KnowledgeCentrePage'
 import AIAgentsPage from './pages/AIAgentsPage'
+import AvailabilityPage from './pages/AvailabilityPage'
+import AgentPage from './pages/AgentPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 import EmployeeLoginModal from './pages/EmployeeLoginModal'
@@ -36,7 +40,15 @@ const navigation = [
   { name: 'Projects', icon: FolderKanban },
   { name: 'Tasks', icon: CheckSquare },
   { name: 'Employees', icon: Users },
-  { name: 'AI Agents', icon: Bot },
+  { name: 'Availability & Leave', icon: CalendarDays },
+  { name: 'Task Allocation', icon: Bot },
+  { name: 'Progress Monitoring', icon: Activity },
+  { name: 'Monitoring', icon: AlertTriangle },
+  { name: 'Performance + SHAP', icon: TrendingUp },
+  { name: 'Decision', icon: BrainCircuit },
+  { name: 'Action Executor', icon: Zap },
+  { name: 'RAG', icon: Search },
+  { name: 'AI Orchestration', icon: Workflow },
   { name: 'Knowledge Centre', icon: BrainCircuit },
   { name: 'Reports', icon: FileText },
 ]
@@ -141,7 +153,7 @@ function App() {
             {navigation
               .filter(item =>
                 currentUser.role === 'employee'
-                  ? ['Overview', 'Tasks', 'Knowledge Centre'].includes(item.name)
+                  ? ['Overview', 'Tasks', 'Availability & Leave', 'Knowledge Centre'].includes(item.name)
                   : true
               )
               .map(item => {
@@ -498,7 +510,11 @@ function App() {
           ) : activePage === 'Employees' ? (
             <EmployeesPage employees={employees} onRefresh={loadOverview} />
           ) : activePage === 'Tasks' ? (
-            <TasksPage tasks={tasks} projects={projects} onRefresh={loadOverview} />
+            <TasksPage tasks={tasks} projects={projects} employees={employees} currentUser={currentUser} onRefresh={loadOverview} />
+          ) : activePage === 'Availability & Leave' ? (
+            <AvailabilityPage employees={employees} currentUser={currentUser} />
+          ) : ['Task Allocation', 'Progress Monitoring', 'Monitoring', 'Performance + SHAP', 'Decision', 'Action Executor', 'RAG', 'AI Orchestration'].includes(activePage) ? (
+            <AgentPage type={activePage === 'AI Orchestration' ? 'Orchestration' : activePage} tasks={tasks} projects={projects} employees={employees} onRefresh={loadOverview} />
           ) : activePage === 'Knowledge Centre' ? (
             <KnowledgeCentrePage />
           ) : activePage === 'AI Agents' ? (
