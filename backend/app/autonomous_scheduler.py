@@ -3,7 +3,7 @@ import os
 from app.database.database import SessionLocal
 from app.agents.autonomous_monitor_agent import AutonomousMonitorAgent
 
-INTERVAL_SECONDS=int(os.getenv("AUTONOMOUS_MONITOR_INTERVAL_SECONDS","300"))
+INTERVAL_SECONDS=int(os.getenv("AUTONOMOUS_MONITOR_INTERVAL_SECONDS","60"))
 
 async def autonomous_loop():
     while True:
