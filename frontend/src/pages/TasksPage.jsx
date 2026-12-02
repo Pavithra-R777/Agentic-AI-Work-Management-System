@@ -11,6 +11,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
   const [details, setDetails] = useState([])
   const [progressDraft, setProgressDraft] = useState({})
   const [expanded, setExpanded] = useState({})
+  const [progressDraft, setProgressDraft] = useState({})
   const [form, setForm] = useState({
     title: '', description: '', project_id: projects[0]?.id ? String(projects[0].id) : '',
     priority: 'Medium', start_date: '', deadline: '', estimated_hours: '',
