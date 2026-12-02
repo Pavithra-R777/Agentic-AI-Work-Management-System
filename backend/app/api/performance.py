@@ -97,7 +97,7 @@ def evaluate_employee_performance(
             # verified employee performance score.
             performance_score=None,
 
-            predicted_performance=result["predicted_performance"],
+            predicted_performance=final_performance,
             model_explanation=explanation_json,
             performance_metrics=metrics,
             model_version=result["model_version"],
@@ -121,6 +121,9 @@ def evaluate_employee_performance(
                     result["predicted_performance"],
                 "prediction_confidence":
                     result["prediction_confidence"],
+                "rf_prediction": result["predicted_performance"],
+                "rf_score": rf_score,
+                "live_operational_score": live_score,
                 "model_version": result["model_version"],
             },
             status="Completed",
@@ -276,15 +279,28 @@ def run_performance_analysis(db: Session = Depends(get_db)):
 
         result = performance_agent.predict(features)
 
-        # Convert the model's probability distribution into a continuous
-        # score that can also be consumed by the Task Allocation Agent.
+        # Build a live operational score from metrics that the system
+        # actually observes. This prevents unavailable attendance/feedback
+        # fields from dominating every employee's prediction.
+        live_score = round(
+            (
+                completion_rate * 0.40
+                + task_completion_timeliness * 0.25
+                + punctuality_rate * 0.20
+                + workload_balance * 0.15
+            ),
+            2,
+        )
+
+        # Keep Random Forest + SHAP as the ML component, but combine its
+        # probability-weighted score with the live operational score.
         tier_values = {
             "Excellent": 100.0,
             "Satisfactory": 70.0,
             "Needs Improvement": 40.0,
         }
 
-        performance_score = round(
+        rf_score = round(
             sum(
                 tier_values.get(str(tier), 50.0) * probability
                 for tier, probability
@@ -292,6 +308,18 @@ def run_performance_analysis(db: Session = Depends(get_db)):
             ),
             2,
         )
+
+        performance_score = round(
+            (live_score * 0.70) + (rf_score * 0.30),
+            2,
+        )
+
+        if performance_score >= 80:
+            final_performance = "Excellent"
+        elif performance_score >= 60:
+            final_performance = "Satisfactory"
+        else:
+            final_performance = "Needs Improvement"
 
         record = Performance(
             employee_id=employee.id,
@@ -353,6 +381,9 @@ def run_performance_analysis(db: Session = Depends(get_db)):
                 "predicted_performance":
                     result["predicted_performance"],
                 "performance_score": performance_score,
+                "live_operational_score": live_score,
+                "rf_score": rf_score,
+                "rf_prediction": result["predicted_performance"],
                 "prediction_confidence":
                     result["prediction_confidence"],
                 "model_version": result["model_version"],
@@ -365,6 +396,8 @@ def run_performance_analysis(db: Session = Depends(get_db)):
             "employee_id": employee.id,
             "employee_name": employee.name,
             "predicted_performance":
+                final_performance,
+            "rf_prediction":
                 result["predicted_performance"],
             "performance_score": performance_score,
             "prediction_confidence":
@@ -383,7 +416,7 @@ def run_performance_analysis(db: Session = Depends(get_db)):
             "top_opposing_features":
                 result["top_opposing_features"],
             "data_note":
-                "Task and workload features come from live system data. "
+                "Final performance tier combines 70% live operational performance and 30% Random Forest output. SHAP explains the Random Forest component. "
                 "Attendance and feedback are neutral because those data "
                 "are not yet collected.",
         })
@@ -410,10 +443,10 @@ def run_performance_analysis(db: Session = Depends(get_db)):
         "model_version": performance_agent.MODEL_VERSION,
         "evaluations": evaluations,
         "data_note":
-            "Performance scores are probability-weighted outputs from "
-            "the Random Forest. Task and workload indicators are live "
-            "application data; attendance and feedback remain neutral "
-            "until those data are collected.",
+            "Final performance scores combine 70% live operational metrics "
+            "with 30% Random Forest output. SHAP explains the Random Forest "
+            "component. Attendance and feedback remain neutral until those "
+            "data are collected.",
     }
 
 
