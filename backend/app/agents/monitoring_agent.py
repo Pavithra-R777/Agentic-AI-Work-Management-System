@@ -1,5 +1,5 @@
 
-from datetime import date
+from datetime import date, datetime, time
 from typing import Any
 
 import numpy as np
@@ -11,6 +11,7 @@ from app.models.project import Project
 from app.models.employee import Employee
 from app.models.task_assignment import TaskAssignment
 from app.models.agent_activity import AgentActivity
+from app.agents.time_awareness import TimeAwareness
 
 
 class MonitoringAgent:
@@ -83,7 +84,7 @@ class MonitoringAgent:
         employee: Employee | None,
     ) -> list[float]:
 
-        today = date.today()
+        now = datetime.now()
 
         estimated_hours = float(task.estimated_hours or 0)
         actual_hours = float(task.actual_hours or 0)
@@ -94,13 +95,16 @@ class MonitoringAgent:
             else 0.0
         )
 
-        task_deadline = cls._as_date(task.deadline)
+        task_deadline = task.deadline
         task_status = cls._normalise_status(task.status)
 
-        overdue_days = (
-            max(0, (today - task_deadline).days)
+        if task_deadline and not isinstance(task_deadline, datetime):
+            task_deadline = datetime.combine(task_deadline, time.max)
+
+        overdue_hours = (
+            max(0.0, (now - task_deadline).total_seconds() / 3600.0)
             if task_deadline and task_status != "completed"
-            else 0
+            else 0.0
         )
 
         priority_score = cls.PRIORITY_MAPPING.get(
@@ -117,9 +121,9 @@ class MonitoringAgent:
             )
 
         days_until_deadline = (
-            (task_deadline - today).days
+            (task_deadline - now).total_seconds() / 86400.0
             if task_deadline
-            else 30
+            else 30.0
         )
 
         project_priority = cls.PRIORITY_MAPPING.get(
@@ -133,7 +137,7 @@ class MonitoringAgent:
             estimated_hours,
             actual_hours,
             hours_ratio,
-            float(overdue_days),
+            float(overdue_hours / 24.0),
             float(priority_score),
             float(workload_ratio),
             float(days_until_deadline),
@@ -153,10 +157,12 @@ class MonitoringAgent:
     ) -> list[dict[str, Any]]:
 
         risks = []
-        today = date.today()
+        now = datetime.now()
 
         task_status = cls._normalise_status(task.status)
-        task_deadline = cls._as_date(task.deadline)
+        task_deadline = task.deadline
+        if task_deadline and not isinstance(task_deadline, datetime):
+            task_deadline = datetime.combine(task_deadline, time.max)
 
         # Rule 1: An active task must have an employee.
         if task_status == "in progress" and employee is None:
@@ -169,23 +175,36 @@ class MonitoringAgent:
                 ),
             })
 
-        # Rule 2: Overdue task detection.
-        if (
-            task_deadline
-            and task_deadline < today
-            and task_status != "completed"
-        ):
-            overdue_days = (today - task_deadline).days
-
-            risks.append({
-                "risk_type": "Overdue Task",
-                "severity": (
-                    "Critical" if overdue_days > 7 else "High"
-                ),
-                "description": (
-                    f"Task is overdue by {overdue_days} days."
-                ),
-            })
+        # Rule 2: Exact deadline detection.
+        if task_deadline and task_status not in ("completed", "cancelled"):
+            seconds_remaining = (task_deadline - now).total_seconds()
+            if seconds_remaining < 0:
+                overdue_hours = abs(seconds_remaining) / 3600.0
+                risks.append({
+                    "risk_type": "Overdue Task",
+                    "severity": "Critical",
+                    "description": f"Task is overdue by {overdue_hours:.1f} hour(s).",
+                })
+            else:
+                hours_remaining = seconds_remaining / 3600.0
+                progress = float(task.progress_percent or 0)
+                estimated = float(task.estimated_hours or 0)
+                actual = float(task.actual_hours or 0)
+                remaining_hours = max(0.0, estimated - actual)
+                if progress > 0 and estimated > 0:
+                    remaining_hours = min(remaining_hours, estimated * (1 - progress / 100.0))
+                if hours_remaining <= 2:
+                    risks.append({
+                        "risk_type": "Deadline Imminent",
+                        "severity": "Critical" if remaining_hours > hours_remaining else "High",
+                        "description": f"Only {hours_remaining:.1f} hour(s) remain before the deadline.",
+                    })
+                elif hours_remaining <= 8 and progress < 70:
+                    risks.append({
+                        "risk_type": "Deadline Approaching",
+                        "severity": "High",
+                        "description": f"Deadline is in {hours_remaining:.1f} hour(s) and progress is {progress:.0f}%.",
+                    })
 
         # Rule 3: Excessive time consumption.
         estimated = float(task.estimated_hours or 0)
