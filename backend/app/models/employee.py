@@ -12,6 +12,7 @@ class Employee(Base):
     department = Column(String(100), nullable=True)
     skills = Column(String(500), nullable=True)
     availability = Column(Boolean, default=True)
+    employment_status = Column(String(30), default="Active")
     current_workload = Column(Integer, default=0)
     max_workload = Column(Integer, default=5)
     created_at = Column(DateTime, server_default=func.now())
