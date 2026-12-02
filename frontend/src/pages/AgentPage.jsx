@@ -129,8 +129,9 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
           {evaluations.length > 0 ? evaluations.map(e => (
             <div key={e.employee_id} className="bg-slate-900 rounded-lg p-4">
               <div className="flex justify-between gap-3">
-                <div><p className="font-semibold">{e.employee_name}</p><p className="text-sm text-cyan-300">{e.predicted_performance} · {Math.round((e.prediction_confidence || 0) * 100)}% confidence</p></div>
+                <div><p className="font-semibold">{e.employee_name}</p><p className="text-sm text-cyan-300">{e.predicted_performance} · Score {Math.round(e.performance_score ?? 0)}/100 · {Math.round((e.prediction_confidence || 0) * 100)}% confidence</p></div>
               </div>
+              <p className="text-xs text-slate-400 mt-2">Tasks: {e.tasks_completed ?? 0} completed · {e.tasks_pending ?? 0} pending · {e.overdue_tasks ?? 0} overdue · Workload: {e.current_workload ?? 0}/{e.max_workload ?? 0}</p>
               {e.top_supporting_features?.length > 0 && <p className="text-xs text-emerald-300 mt-2">Positive factors: {e.top_supporting_features.map(x => x.feature.replaceAll('_',' ')).join(', ')}</p>}
               {e.top_opposing_features?.length > 0 && <p className="text-xs text-amber-300 mt-1">Factors needing attention: {e.top_opposing_features.map(x => x.feature.replaceAll('_',' ')).join(', ')}</p>}
             </div>
