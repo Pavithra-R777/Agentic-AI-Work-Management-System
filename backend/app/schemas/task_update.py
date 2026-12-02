@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from datetime import date
+from datetime import date, datetime
 
 
 class TaskUpdate(BaseModel):
@@ -10,6 +10,6 @@ class TaskUpdate(BaseModel):
     status: Optional[str] = None
     priority: Optional[str] = None
     start_date: Optional[date] = None
-    deadline: Optional[date] = None
+    deadline: Optional[datetime] = None
     estimated_hours: Optional[int] = None
     actual_hours: Optional[int] = None
