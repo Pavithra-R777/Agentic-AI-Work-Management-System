@@ -5,6 +5,8 @@ from app.database.database import get_db
 from app.models.task_assignment import TaskAssignment
 from app.models.task import Task
 from app.models.employee import Employee
+from app.models.agent_activity import AgentActivity
+from app.models.notification import Notification
 from app.agents.time_awareness import TimeAwareness
 from app.schemas.task_assignment import (
     TaskAssignmentCreate,
