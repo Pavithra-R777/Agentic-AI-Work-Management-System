@@ -34,7 +34,7 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
       } else if (type === 'Progress Monitoring') {
         data = await apiRequest('/agents/progress-monitoring/run/' + projectId, { method: 'POST' })
       } else if (type === 'Performance + SHAP') {
-        data = await apiRequest('/agents/performance/model-status')
+        data = await apiRequest('/agents/performance/run', { method: 'POST' })
       } else if (type === 'Decision') {
         data = await apiRequest('/agents/langgraph/run', {
           method: 'POST',
