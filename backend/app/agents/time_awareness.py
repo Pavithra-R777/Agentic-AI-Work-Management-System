@@ -23,14 +23,32 @@ class TimeAwareness:
 
     @staticmethod
     def available_for_task(db, employee_id: int, task) -> bool:
-        if TimeAwareness.leave_conflict(
-            db,
-            employee_id,
-            task.start_date,
-            task.deadline,
-        ):
+        """Return True when the employee can reasonably finish the task before leave/deadline."""
+        leave = db.query(EmployeeLeave).filter(
+            EmployeeLeave.employee_id == employee_id,
+            EmployeeLeave.status != "Cancelled",
+            EmployeeLeave.start_date <= (task.deadline or TimeAwareness.today()),
+            EmployeeLeave.end_date >= (task.start_date or TimeAwareness.today()),
+        ).order_by(EmployeeLeave.start_date.asc()).first()
+
+        if not leave:
+            return True
+
+        deadline = task.deadline or leave.start_date
+        start = max(task.start_date or TimeAwareness.today(), TimeAwareness.today())
+        finish_before_leave = min(deadline, leave.start_date - timedelta(days=1))
+        if finish_before_leave < start:
             return False
-        return True
+
+        available_days = (finish_before_leave - start).days + 1
+        estimated = float(task.estimated_hours or 8)
+        completed = float(task.actual_hours or 0)
+        progress = float(task.progress_percent or 0)
+        remaining_hours = max(0.0, estimated - completed)
+        if progress > 0:
+            remaining_hours = min(remaining_hours, estimated * max(0.0, 1.0 - progress / 100.0))
+
+        return available_days * 8 >= remaining_hours
 
     @staticmethod
     def task_risk(task, progress_percent: float = 0.0) -> dict:
