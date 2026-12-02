@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -12,6 +14,7 @@ from app.models.performance import Performance
 from app.models.knowledge_document import KnowledgeDocument
 from app.models.knowledge_document_chunk import KnowledgeDocumentChunk
 from app.models.auth_user import AuthUser
+from app.models.employee_leave import EmployeeLeave
 from app.models.employee_leave import EmployeeLeave
 from app.api.employees import router as employee_router
 from app.api.projects import router as project_router
@@ -33,10 +36,20 @@ from app.api import knowledge_centre
 from app.api import auth
 from app.api import employee_leaves
 from app.api import autonomous
+from app.api import task_progress
+from app.api import agent_decisions
+from app.autonomous_scheduler import autonomous_loop
+from app.api import employee_leaves
+from app.api import autonomous
 from app.api import work_dashboard
 from app.agents.llm_agent import LLMAgent
 
 Base.metadata.create_all(bind=engine)
+
+# Lightweight schema upgrades for existing local PostgreSQL databases.
+with engine.begin() as connection:
+    connection.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS progress_percent DOUBLE PRECISION DEFAULT 0"))
+    connection.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_progress_at TIMESTAMPTZ"))
 
 app = FastAPI(
     title="Agentic AI Work Management System",
@@ -62,6 +75,10 @@ app.include_router(notifications.router)
 app.include_router(reports.router)
 app.include_router(knowledge_centre.router)
 app.include_router(auth.router)
+app.include_router(employee_leaves.router)
+app.include_router(autonomous.router)
+app.include_router(task_progress.router)
+app.include_router(agent_decisions.router)
 app.include_router(employee_leaves.router)
 app.include_router(autonomous.router)
 app.include_router(work_dashboard.router)
@@ -123,6 +140,8 @@ def system_status():
             "decision": "ready",
             "action_executor": "ready",
             "langgraph": "ready",
+            "autonomous_monitor": "running",
+            "calendar_availability": "ready",
         },
     }
 
