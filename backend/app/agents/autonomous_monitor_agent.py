@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
+from sqlalchemy import and_
 from app.agents.time_awareness import TimeAwareness
 from app.agents.task_allocation_agent import EpsilonGreedyTaskAllocationAgent
 from app.models.task import Task
