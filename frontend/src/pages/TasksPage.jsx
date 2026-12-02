@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CheckSquare, Plus, Trash2, Bot, AlertCircle, ChevronDown, ChevronRight, Clock, UserCheck } from 'lucide-react'
+import { CheckSquare, Plus, Trash2, Bot, AlertCircle, ChevronDown, ChevronRight, Clock, UserCheck, Pencil, UserRoundCog } from 'lucide-react'
 import { apiRequest } from '../api/client'
 
 export default function TasksPage({ tasks, projects, employees, currentUser, onRefresh }) {
@@ -11,6 +11,9 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
   const [details, setDetails] = useState([])
   const [progressDraft, setProgressDraft] = useState({})
   const [expanded, setExpanded] = useState({})
+  const [editingTask, setEditingTask] = useState(null)
+  const [editForm, setEditForm] = useState({})
+  const [reassigningId, setReassigningId] = useState(null)
   const [form, setForm] = useState({
     title: '', description: '', project_id: projects[0]?.id ? String(projects[0].id) : '',
     priority: 'Medium', start_date: '', deadline: '', estimated_hours: '',
@@ -71,6 +74,54 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
       setError(err.message || 'Failed to create task')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  function startEdit(task) {
+    setEditingTask(task.id)
+    setEditForm({
+      title: task.title || '',
+      description: task.description || '',
+      priority: task.priority || 'Medium',
+      start_date: task.start_date || '',
+      deadline: task.deadline || '',
+      estimated_hours: task.estimated_hours ?? '',
+    })
+    setError('')
+  }
+
+  async function saveEdit(taskId) {
+    try {
+      await apiRequest('/tasks/' + taskId, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: editForm.title.trim(),
+          description: editForm.description.trim() || null,
+          priority: editForm.priority,
+          start_date: editForm.start_date || null,
+          deadline: editForm.deadline || null,
+          estimated_hours: editForm.estimated_hours ? Number(editForm.estimated_hours) : null,
+        }),
+      })
+      setEditingTask(null)
+      await onRefresh()
+      await loadDetails()
+    } catch (err) {
+      setError(err.message || 'Failed to update task')
+    }
+  }
+
+  async function handleReassign(taskId, employeeId) {
+    if (!employeeId) return
+    setReassigningId(taskId)
+    try {
+      await apiRequest('/task-assignments/reassign/' + taskId + '/' + employeeId, { method: 'POST' })
+      await onRefresh()
+      await loadDetails()
+    } catch (err) {
+      setError(err.message || 'Failed to reassign task')
+    } finally {
+      setReassigningId(null)
     }
   }
 
@@ -204,6 +255,21 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                           </div>
                         </div>
 
+                        {editingTask === task.id && currentUser?.role !== 'employee' && (
+                          <div className="mt-4 p-4 rounded-lg bg-slate-950/70 border border-cyan-500/20 grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <input value={editForm.title} onChange={e => setEditForm({...editForm,title:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" placeholder="Task title" />
+                            <select value={editForm.priority} onChange={e => setEditForm({...editForm,priority:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white"><option>Low</option><option>Medium</option><option>High</option></select>
+                            <textarea value={editForm.description} onChange={e => setEditForm({...editForm,description:e.target.value})} className="md:col-span-2 bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" placeholder="Description / required skills" />
+                            <input type="date" value={editForm.start_date || ''} onChange={e => setEditForm({...editForm,start_date:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" />
+                            <input type="date" value={editForm.deadline || ''} onChange={e => setEditForm({...editForm,deadline:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" />
+                            <input type="number" min="1" value={editForm.estimated_hours} onChange={e => setEditForm({...editForm,estimated_hours:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" placeholder="Estimated hours" />
+                            <div className="flex gap-2 justify-end">
+                              <button onClick={() => setEditingTask(null)} className="text-xs px-3 py-2 rounded-md bg-slate-800 text-slate-300">Cancel</button>
+                              <button onClick={() => saveEdit(task.id)} className="text-xs px-3 py-2 rounded-md bg-cyan-500 text-slate-950 font-semibold">Save Changes</button>
+                            </div>
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap items-center gap-2 mt-4">
                           {currentUser?.role !== 'employee' && !assigned && (
                             <button onClick={() => handleAutoAllocate(task.id)} disabled={allocatingId === task.id} className="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-md bg-violet-500/15 text-violet-300 hover:bg-violet-500/25 disabled:opacity-50">
@@ -218,7 +284,23 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                             </div>
                           )}
                           {currentUser?.role !== 'employee' && (
-                            <button onClick={() => handleDelete(task.id)} className="text-slate-500 hover:text-red-400 p-1"><Trash2 size={15} /></button>
+                            <>
+                              <button onClick={() => startEdit(task)} className="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-md bg-slate-800 text-slate-300 hover:text-white"><Pencil size={13} /> Edit</button>
+                              {assigned && (
+                                <select
+                                  value=""
+                                  disabled={reassigningId === task.id}
+                                  onChange={e => handleReassign(task.id, Number(e.target.value))}
+                                  className="text-xs bg-slate-900 border border-slate-700 rounded-md px-2 py-2 text-slate-300"
+                                >
+                                  <option value="">Reassign to...</option>
+                                  {employees.filter(e => e.id !== assigned.id && e.availability && e.employment_status !== 'Resigned').map(e => (
+                                    <option key={e.id} value={e.id}>{e.name}</option>
+                                  ))}
+                                </select>
+                              )}
+                              <button onClick={() => handleDelete(task.id)} className="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-md bg-red-500/10 text-red-300 hover:bg-red-500/20"><Trash2 size={13} /> Cancel Task</button>
+                            </>
                           )}
                         </div>
 
@@ -226,11 +308,25 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                           <summary className="cursor-pointer text-xs text-cyan-400">Why was this assignment made?</summary>
                           <div className="mt-3 p-4 rounded-lg bg-slate-950/60 border border-slate-800 text-xs text-slate-300">
                             {reason ? (
-                              <>
-                                <p><span className="text-slate-500">Decision agent:</span> {task.decision_agent || 'Allocation Agent'}</p>
-                                <pre className="whitespace-pre-wrap mt-2 text-slate-400">{JSON.stringify(reason, null, 2)}</pre>
-                              </>
-                            ) : <p>No allocation decision has been recorded yet.</p>}
+                              <div className="space-y-3">
+                                <p><span className="text-slate-500">Decision:</span> {reason.selected_employee_id ? 'Employee selected by AI allocation' : (reason.decision || 'Decision recorded')}</p>
+                                {reason.score_breakdown && (
+                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                    {Object.entries(reason.score_breakdown).map(([key, value]) => (
+                                      <div key={key} className="bg-slate-900 rounded-md p-2">
+                                        <p className="text-[10px] text-slate-500 capitalize">{key.replaceAll('_', ' ')}</p>
+                                        <p className="text-sm font-semibold text-white">{typeof value === 'number' && value <= 1 ? Math.round(value * 100) + '%' : value}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {reason.candidate_scores?.length > 0 && (
+                                  <p className="text-slate-400">The system compared {reason.candidate_scores.length} eligible employee(s) and selected the highest-scoring candidate using skill match, capacity, performance and historical reward.</p>
+                                )}
+                                {reason.selection_strategy && <p className="text-slate-400">Strategy: {reason.selection_strategy}</p>}
+                                {reason.reason_context?.trigger && <p className="text-slate-400">Trigger: {reason.reason_context.trigger.replaceAll('_', ' ')}</p>}
+                              </div>
+                            ) : <p>No allocation decision has been recorded yet.</p>
                           </div>
                         </details>
                       </div>
