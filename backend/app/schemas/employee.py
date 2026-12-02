@@ -10,6 +10,7 @@ class EmployeeCreate(BaseModel):
     availability: Optional[bool] = True
     current_workload: Optional[int] = 0
     max_workload: Optional[int] = 40
+    employment_status: Optional[str] = "Active"
 
 
 class EmployeeResponse(BaseModel):
@@ -21,5 +22,6 @@ class EmployeeResponse(BaseModel):
     availability: Optional[bool] = None
     current_workload: Optional[int] = None
     max_workload: Optional[int] = None
+    employment_status: Optional[str] = "Active"
 
     model_config = ConfigDict(from_attributes=True)
