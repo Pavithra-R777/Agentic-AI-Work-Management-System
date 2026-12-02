@@ -105,7 +105,7 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
         </div>
       )
     }
-    return {renderHumanResult()}
+    return renderHumanResult()
   }
 
   return (
@@ -163,7 +163,7 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
       {result && (
         <div className="bg-[#0c1424] border border-slate-800 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-3"><ShieldCheck size={17} className="text-emerald-400" /><h3 className="font-semibold">Transparent Result</h3></div>
-          <pre className="text-xs text-slate-300 whitespace-pre-wrap overflow-x-auto">{JSON.stringify(result, null, 2)}</pre>
+          {renderHumanResult()}
         </div>
       )}
     </div>
