@@ -203,7 +203,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
           <select value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><option>Low</option><option>Medium</option><option>High</option></select>
           <input type="number" min="1" value={form.estimated_hours} onChange={e => setForm({ ...form, estimated_hours: e.target.value })} placeholder="Estimated hours" className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
           <input type="date" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
-          <input type="date" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          <input type="datetime-local" value={form.deadline} onChange={e => setForm({ ...form, deadline: e.target.value })} className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
           <div className="md:col-span-2 flex justify-end"><button disabled={submitting} className="bg-cyan-500 text-slate-950 font-semibold px-5 py-2.5 rounded-lg disabled:opacity-50">{submitting ? 'Saving...' : 'Create Task'}</button></div>
         </form>
       )}
@@ -241,7 +241,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                               <span className="px-2 py-1 rounded bg-slate-800 text-slate-300">{task.priority || 'Medium'}</span>
                               <span className="px-2 py-1 rounded bg-slate-800 text-slate-300">{task.status || 'Pending'}</span>
                               <span className="px-2 py-1 rounded bg-slate-800 text-slate-300">Progress: {Number(task.progress_percent || 0).toFixed(0)}%</span>
-                              <span className="px-2 py-1 rounded bg-slate-800 text-slate-300 flex items-center gap-1"><Clock size={11} /> Deadline: {task.deadline || 'Not set'}</span>
+                              <span className="px-2 py-1 rounded bg-slate-800 text-slate-300 flex items-center gap-1"><Clock size={11} /> Deadline: {task.deadline ? new Date(task.deadline).toLocaleString() : 'Not set'}</span>
                             </div>
                           </div>
 
@@ -261,7 +261,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                             <select value={editForm.priority} onChange={e => setEditForm({...editForm,priority:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white"><option>Low</option><option>Medium</option><option>High</option></select>
                             <textarea value={editForm.description} onChange={e => setEditForm({...editForm,description:e.target.value})} className="md:col-span-2 bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" placeholder="Description / required skills" />
                             <input type="date" value={editForm.start_date || ''} onChange={e => setEditForm({...editForm,start_date:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" />
-                            <input type="date" value={editForm.deadline || ''} onChange={e => setEditForm({...editForm,deadline:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" />
+                            <input type="datetime-local" value={editForm.deadline ? String(editForm.deadline).slice(0,16) : ''} onChange={e => setEditForm({...editForm,deadline:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" />
                             <input type="number" min="1" value={editForm.estimated_hours} onChange={e => setEditForm({...editForm,estimated_hours:e.target.value})} className="bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-xs text-white" placeholder="Estimated hours" />
                             <div className="flex gap-2 justify-end">
                               <button onClick={() => setEditingTask(null)} className="text-xs px-3 py-2 rounded-md bg-slate-800 text-slate-300">Cancel</button>
