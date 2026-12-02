@@ -12,6 +12,7 @@ from app.models.performance import Performance
 from app.models.knowledge_document import KnowledgeDocument
 from app.models.knowledge_document_chunk import KnowledgeDocumentChunk
 from app.models.auth_user import AuthUser
+from app.models.employee_leave import EmployeeLeave
 from app.api.employees import router as employee_router
 from app.api.projects import router as project_router
 from app.api.tasks import router as task_router
@@ -30,6 +31,8 @@ from app.api import notifications
 from app.api import reports
 from app.api import knowledge_centre
 from app.api import auth
+from app.api import employee_leaves
+from app.api import autonomous
 from app.agents.llm_agent import LLMAgent
 
 Base.metadata.create_all(bind=engine)
@@ -58,6 +61,8 @@ app.include_router(notifications.router)
 app.include_router(reports.router)
 app.include_router(knowledge_centre.router)
 app.include_router(auth.router)
+app.include_router(employee_leaves.router)
+app.include_router(autonomous.router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -118,3 +123,8 @@ def system_status():
             "langgraph": "ready",
         },
     }
+
+
+@app.on_event("startup")
+def start_autonomous_monitor():
+    autonomous.start_background_monitor()
