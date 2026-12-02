@@ -341,23 +341,23 @@ function App() {
                   color="cyan"
                 />
                 <StatCard
-                  title="Open Tasks"
-                  value={openTasks}
-                  note={`${summary?.tasks?.in_progress ?? 0} in progress · ${summary?.tasks?.pending ?? 0} pending`}
+                  title="Total Tasks"
+                  value={totalActiveTasks}
+                  note={`${openTasks} open · ${completedTasks} completed`}
                   icon={Activity}
                   color="violet"
                 />
                 <StatCard
                   title="Completed Tasks"
                   value={completedTasks}
-                  note={`${completionPct}% completion`}
+                  note={`${completedTasks} of ${totalActiveTasks} tasks · ${completionPct}%`}
                   icon={CircleCheck}
                   color="emerald"
                 />
                 <StatCard
-                  title="Pending Alerts"
+                  title="Alerts"
                   value={notifications.length}
-                  note={`${activities.length} agent logs`}
+                  note={`${activities.length} agent activities recorded`}
                   icon={AlertTriangle}
                   color="amber"
                 />
