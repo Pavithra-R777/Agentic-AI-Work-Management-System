@@ -307,7 +307,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                         <details className="mt-4">
                           <summary className="cursor-pointer text-xs text-cyan-400">Why was this assignment made?</summary>
                           <div className="mt-3 p-4 rounded-lg bg-slate-950/60 border border-slate-800 text-xs text-slate-300">
-                            {reason ? (
+                            {reason && (
                               <div className="space-y-3">
                                 <p><span className="text-slate-500">Decision:</span> {reason.selected_employee_id ? 'Employee selected by AI allocation' : (reason.decision || 'Decision recorded')}</p>
                                 {reason.score_breakdown && (
@@ -320,13 +320,14 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                                     ))}
                                   </div>
                                 )}
-                                {reason.candidate_scores?.length > 0 && (
+                                {reason.candidate_scores && reason.candidate_scores.length > 0 && (
                                   <p className="text-slate-400">The system compared {reason.candidate_scores.length} eligible employee(s) and selected the highest-scoring candidate using skill match, capacity, performance and historical reward.</p>
                                 )}
                                 {reason.selection_strategy && <p className="text-slate-400">Strategy: {reason.selection_strategy}</p>}
-                                {reason.reason_context?.trigger && <p className="text-slate-400">Trigger: {reason.reason_context.trigger.replaceAll('_', ' ')}</p>}
+                                {reason.reason_context && reason.reason_context.trigger && <p className="text-slate-400">Trigger: {reason.reason_context.trigger.replaceAll('_', ' ')}</p>}
                               </div>
-                            ) : <p>No allocation decision has been recorded yet.</p>
+                            )}
+                            {!reason && <p>No allocation decision has been recorded yet.</p>}
                           </div>
                         </details>
                       </div>
