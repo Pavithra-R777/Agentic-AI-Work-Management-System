@@ -137,26 +137,22 @@ def delete_task(
             detail="Task not found"
         )
 
-    related_assignment = db.query(TaskAssignment).filter(
-        TaskAssignment.task_id == task_id
-    ).first()
+    # Tasks are retained for audit history. Cancel the task and close any active assignment.
+    active_assignments = db.query(TaskAssignment).filter(
+        TaskAssignment.task_id == task_id,
+        TaskAssignment.assignment_status.in_(["Assigned", "In Progress"])
+    ).all()
 
-    related_activity = db.query(AgentActivity).filter(
-        AgentActivity.task_id == task_id
-    ).first()
+    for assignment in active_assignments:
+        assignment.assignment_status = "Cancelled"
+        if assignment.employee and (assignment.employee.current_workload or 0) > 0:
+            assignment.employee.current_workload -= 1
 
-    if related_assignment or related_activity:
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot delete task because related records exist"
-        )
-
-    # Preserve audit history by marking the task cancelled instead of physically deleting it.
     task.status = "Cancelled"
     sync_project_status(db, task.project_id)
     db.commit()
 
     return {
-        "message": "Task cancelled and removed from active work",
+        "message": "Task cancelled successfully",
         "task_id": task_id
     }
