@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database.database import get_db
 from app.agents.rag_agent import RAGAgent
 from app.agents.llm_agent import LLMAgent
+from app.models.agent_activity import AgentActivity
 
 
 router = APIRouter(
@@ -42,21 +43,42 @@ def rag_llm_query(
             top_k=request.top_k
         )
 
-        if not retrieved_chunks:
+        decision_activities = (
+            db.query(AgentActivity)
+            .order_by(AgentActivity.created_at.desc())
+            .limit(20)
+            .all()
+        )
+
+        decision_context = "\n\n".join(
+            f"[Decision Log {activity.id}] {activity.agent_name} | {activity.activity_type} | "
+            f"{activity.description} | result={activity.activity_result}"
+            for activity in decision_activities
+        )
+
+        kb_context = "\n\n".join(
+            f"[Chunk {chunk['chunk_index']}]\n{chunk['chunk_text']}"
+            for chunk in retrieved_chunks
+        )
+
+        context_parts = []
+        if kb_context:
+            context_parts.append("LOCAL KNOWLEDGE BASE:\n" + kb_context)
+        if decision_context:
+            context_parts.append("AUTONOMOUS DECISION HISTORY:\n" + decision_context)
+
+        if not context_parts:
             return {
                 "query": request.query,
                 "document_id": request.document_id,
                 "top_k": request.top_k,
                 "status": "no_relevant_information",
                 "retrieved_chunks": [],
-                "response": "No relevant information was found in the local knowledge base.",
+                "response": "No relevant information was found in the local knowledge base or autonomous decision history.",
                 "model": None
             }
 
-        context = "\n\n".join(
-            f"[Chunk {chunk['chunk_index']}]\n{chunk['chunk_text']}"
-            for chunk in retrieved_chunks
-        )
+        context = "\n\n".join(context_parts)
 
         llm_agent = LLMAgent(timeout_ms=60000)
         response = llm_agent.generate_response(
@@ -73,7 +95,7 @@ def rag_llm_query(
             "response": response,
             "model": llm_agent.MODEL_NAME,
             "llm_provider": "Ollama (local)",
-            "grounding": "Response generated from retrieved local knowledge-base chunks."
+            "grounding": "Response generated from local knowledge-base chunks and stored autonomous decision history."
         }
 
     except ValueError as e:
