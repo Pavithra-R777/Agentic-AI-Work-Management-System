@@ -121,9 +121,10 @@ function App() {
 
   const projectMap = Object.fromEntries(projects.map(p => [p.id, p.name || p.title || `Project #${p.id}`]))
   const totalProjects = summary?.projects?.total ?? projects.length
-  const activeTasks = summary?.tasks?.in_progress ?? tasks.filter(t => t.status === 'in_progress').length
+  const openTasks = (summary?.tasks?.pending ?? 0) + (summary?.tasks?.in_progress ?? 0)
   const completedTasks = summary?.tasks?.completed ?? tasks.filter(t => t.status === 'completed').length
-  const completionPct = summary?.tasks?.completion_percentage ?? 0
+  const totalActiveTasks = summary?.tasks?.total ?? (openTasks + completedTasks)
+  const completionPct = summary?.tasks?.completion_percentage ?? (totalActiveTasks ? Math.round((completedTasks / totalActiveTasks) * 10000) / 100 : 0)
 
   return (
     <div className="min-h-screen bg-[#080d19] text-slate-100 flex">
@@ -340,9 +341,9 @@ function App() {
                   color="cyan"
                 />
                 <StatCard
-                  title="Active Tasks"
-                  value={activeTasks}
-                  note={`${summary?.tasks?.pending ?? 0} pending`}
+                  title="Open Tasks"
+                  value={openTasks}
+                  note={`${summary?.tasks?.in_progress ?? 0} in progress · ${summary?.tasks?.pending ?? 0} pending`}
                   icon={Activity}
                   color="violet"
                 />
@@ -385,7 +386,7 @@ function App() {
                   ) : (
                     <div className="space-y-6">
                       {projects.slice(0, 5).map(project => {
-                        const progress = project.progress ?? (project.status === 'completed' ? 100 : 0)
+                        const progress = project.progress_percent ?? project.progress ?? (project.status === 'completed' ? 100 : 0)
                         return (
                           <div key={project.id}>
                             <div className="flex justify-between gap-3 mb-2">
@@ -397,7 +398,9 @@ function App() {
                               </div>
                               <div className="text-right">
                                 <p className="text-sm font-semibold">{progress}%</p>
-                                <p className="text-xs text-slate-500">{project.status || 'active'}</p>
+                                <p className="text-xs text-slate-500">
+                                  {project.completed_task_count ?? 0}/{project.task_count ?? 0} tasks completed · {project.status || 'active'}
+                                </p>
                               </div>
                             </div>
                             <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
