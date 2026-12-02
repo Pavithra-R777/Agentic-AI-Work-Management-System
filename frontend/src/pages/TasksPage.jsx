@@ -119,7 +119,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
       await onRefresh()
       await loadDetails()
     } catch (err) {
-      setError(err.message || 'Failed to reassign task')
+      setError(err.message || 'Failed to assign/reassign task')
     } finally {
       setReassigningId(null)
     }
@@ -286,19 +286,19 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                           {currentUser?.role !== 'employee' && (
                             <>
                               <button onClick={() => startEdit(task)} className="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-md bg-slate-800 text-slate-300 hover:text-white"><Pencil size={13} /> Edit</button>
-                              {assigned && (
-                                <select
-                                  value=""
-                                  disabled={reassigningId === task.id}
-                                  onChange={e => handleReassign(task.id, Number(e.target.value))}
-                                  className="text-xs bg-slate-900 border border-slate-700 rounded-md px-2 py-2 text-slate-300"
-                                >
-                                  <option value="">Reassign to...</option>
-                                  {employees.filter(e => e.id !== assigned.id && e.availability && e.employment_status !== 'Resigned').map(e => (
-                                    <option key={e.id} value={e.id}>{e.name}</option>
-                                  ))}
-                                </select>
-                              )}
+                              <select
+                                value=""
+                                disabled={reassigningId === task.id}
+                                onChange={e => handleReassign(task.id, Number(e.target.value))}
+                                className="text-xs bg-slate-900 border border-slate-700 rounded-md px-2 py-2 text-slate-300"
+                              >
+                                <option value="">{assigned ? 'Reassign to...' : 'Assign manually...'}</option>
+                                {employees.filter(e => e.id !== assigned?.id && e.employment_status === 'Active').map(e => (
+                                  <option key={e.id} value={e.id}>
+                                    {e.name}{!e.availability ? ' (Unavailable)' : ''}
+                                  </option>
+                                ))}
+                              </select>
                               <button onClick={() => handleDelete(task.id)} className="inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-md bg-red-500/10 text-red-300 hover:bg-red-500/20"><Trash2 size={13} /> Cancel Task</button>
                             </>
                           )}
