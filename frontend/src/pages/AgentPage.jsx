@@ -116,11 +116,31 @@ export default function AgentPage({ type, tasks, projects, employees, onRefresh 
       )
     }
     if (type === 'Performance + SHAP') {
+      const employeesEvaluated = result.employees_evaluated ?? result.evaluated_count ?? 0
+      const evaluations = result.evaluations || []
       return (
-        <div className="p-4 bg-slate-900 rounded-lg">
-          <p className="font-semibold">Performance model</p>
-          <p className="text-sm text-slate-400 mt-2">{result.status || result.message || 'Model status retrieved successfully.'}</p>
-          <p className="text-xs text-slate-500 mt-2">Detailed employee evaluation and SHAP explanations are stored in the performance history.</p>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Employees evaluated</p><p className="text-xl font-semibold">{employeesEvaluated}</p></div>
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">High performers</p><p className="text-xl font-semibold">{result.high_performers ?? 0}</p></div>
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Needs attention</p><p className="text-xl font-semibold">{result.needs_attention ?? 0}</p></div>
+            <div className="bg-slate-900 rounded-lg p-3"><p className="text-xs text-slate-500">Model</p><p className="text-sm font-semibold mt-1">{result.model_version || 'RF + SHAP'}</p></div>
+          </div>
+          {evaluations.length > 0 ? evaluations.map(e => (
+            <div key={e.employee_id} className="bg-slate-900 rounded-lg p-4">
+              <div className="flex justify-between gap-3">
+                <div><p className="font-semibold">{e.employee_name}</p><p className="text-sm text-cyan-300">{e.predicted_performance} · {Math.round((e.prediction_confidence || 0) * 100)}% confidence</p></div>
+              </div>
+              {e.top_supporting_features?.length > 0 && <p className="text-xs text-emerald-300 mt-2">Positive factors: {e.top_supporting_features.map(x => x.feature.replaceAll('_',' ')).join(', ')}</p>}
+              {e.top_opposing_features?.length > 0 && <p className="text-xs text-amber-300 mt-1">Factors needing attention: {e.top_opposing_features.map(x => x.feature.replaceAll('_',' ')).join(', ')}</p>}
+            </div>
+          )) : (
+            <div className="p-4 bg-slate-900 rounded-lg">
+              <p className="font-semibold">Performance model</p>
+              <p className="text-sm text-slate-400 mt-2">{result.status || result.message || 'Model loaded successfully.'}</p>
+              <p className="text-xs text-slate-500 mt-2">Run an employee evaluation to generate Random Forest predictions and SHAP explanations.</p>
+            </div>
+          )}
         </div>
       )
     }
