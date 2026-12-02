@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from sqlalchemy.orm import Session
 
@@ -72,7 +72,7 @@ class ProgressMonitoringAgent:
             .all()
         )
 
-        today = date.today()
+        now = datetime.now()
 
         total_tasks = len(tasks)
 
@@ -93,12 +93,12 @@ class ProgressMonitoringAgent:
 
         overdue_tasks = [
             task for task in tasks
-            if self._is_overdue(task, today)
+            if self._is_overdue(task, now)
         ]
 
         delayed_tasks = [
             task for task in tasks
-            if self._is_delayed(task, today)
+            if self._is_delayed(task, now)
         ]
 
         completion_percentage = self._calculate_completion(
@@ -108,7 +108,7 @@ class ProgressMonitoringAgent:
 
         bottlenecks = self._identify_bottlenecks(
             tasks,
-            today
+            now
         )
 
         workload_analysis = self._analyze_workload(
@@ -120,7 +120,7 @@ class ProgressMonitoringAgent:
             completion_percentage=completion_percentage,
             total_tasks=total_tasks,
             overdue_count=len(overdue_tasks),
-            today=today
+            now=now
         )
 
         overall_status = self._determine_overall_status(
@@ -230,7 +230,7 @@ class ProgressMonitoringAgent:
     # OVERDUE DETECTION
     # ---------------------------------------------------------
 
-    def _is_overdue(self, task, today):
+    def _is_overdue(self, task, now):
         """
         A task is overdue when:
         - it has a deadline
@@ -244,20 +244,21 @@ class ProgressMonitoringAgent:
         if self._is_completed(task.status):
             return False
 
-        return task.deadline < today
+        deadline = task.deadline if isinstance(task.deadline, datetime) else datetime.combine(task.deadline, time.max)
+        return deadline < now
 
     # ---------------------------------------------------------
     # DELAY DETECTION
     # ---------------------------------------------------------
 
-    def _is_delayed(self, task, today):
+    def _is_delayed(self, task, now):
         """
         A task is considered delayed when:
         - actual hours exceed estimated hours, OR
         - its deadline has passed while incomplete.
         """
 
-        if self._is_overdue(task, today):
+        if self._is_overdue(task, now):
             return True
 
         if (
@@ -466,7 +467,7 @@ class ProgressMonitoringAgent:
         completion_percentage,
         total_tasks,
         overdue_count,
-        today
+        now
     ):
 
         if not project.deadline:
@@ -477,12 +478,12 @@ class ProgressMonitoringAgent:
                 "reason": "Project deadline is not defined.",
             }
 
-        days_remaining = (
-            project.deadline - today
-        ).days
+        project_deadline = project.deadline if isinstance(project.deadline, datetime) else datetime.combine(project.deadline, time.max)
+        hours_remaining = (project_deadline - now).total_seconds() / 3600.0
+        days_remaining = int(hours_remaining // 24)
 
         # Already past deadline
-        if days_remaining < 0:
+        if hours_remaining < 0:
 
             return {
                 "risk_level": "Critical",
@@ -493,7 +494,7 @@ class ProgressMonitoringAgent:
         # Existing overdue tasks
         if overdue_count > 0:
 
-            if days_remaining <= 7:
+            if hours_remaining <= 168:
 
                 return {
                     "risk_level": "Critical",
@@ -535,7 +536,7 @@ class ProgressMonitoringAgent:
             }
 
         # Longer deadline but low progress
-        if days_remaining <= 30:
+        if hours_remaining <= 720:
 
             if completion_percentage < 50:
 
