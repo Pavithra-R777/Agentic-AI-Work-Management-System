@@ -47,9 +47,13 @@ def get_projects(db: Session = Depends(get_db)):
     projects = db.query(Project).all()
     output = []
     for project in projects:
-        task_count = db.query(Task).filter(Task.project_id == project.id).count()
+        task_count = db.query(Task).filter(
+            Task.project_id == project.id,
+            Task.status.notin_(["Cancelled", "cancelled"])
+        ).count()
         completed_count = db.query(Task).filter(
             Task.project_id == project.id,
+            Task.status.notin_(["Cancelled", "cancelled"]),
             Task.status.in_(["Completed", "completed"])
         ).count()
         progress = round((completed_count / task_count) * 100, 1) if task_count else 0.0
