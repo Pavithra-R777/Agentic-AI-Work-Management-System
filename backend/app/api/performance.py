@@ -321,6 +321,31 @@ def run_performance_analysis(db: Session = Depends(get_db)):
         else:
             final_performance = "Needs Improvement"
 
+        # RF probability can legitimately be identical for employees that
+        # fall into the same model regions. Keep that as raw RF confidence,
+        # and calculate a separate employee-specific assessment confidence
+        # using the RF confidence plus the distance of the final operational
+        # score from its nearest tier boundary.
+        if final_performance == "Excellent":
+            nearest_boundary_distance = performance_score - 80.0
+        elif final_performance == "Satisfactory":
+            nearest_boundary_distance = min(
+                performance_score - 60.0,
+                80.0 - performance_score,
+            )
+        else:
+            nearest_boundary_distance = 60.0 - performance_score
+
+        tier_margin = max(0.0, min(1.0, nearest_boundary_distance / 40.0))
+
+        assessment_confidence = round(
+            (
+                result["prediction_confidence"] * 0.60
+                + tier_margin * 0.40
+            ) * 100,
+            2,
+        )
+
         record = Performance(
             employee_id=employee.id,
             project_id=None,
@@ -350,8 +375,9 @@ def run_performance_analysis(db: Session = Depends(get_db)):
                 "max_workload": max_workload,
                 "class_probabilities":
                     result["class_probabilities"],
-                "prediction_confidence":
+                "rf_prediction_confidence":
                     result["prediction_confidence"],
+                "assessment_confidence": assessment_confidence,
                 "model_version": result["model_version"],
                 "data_source": "live_employee_task_data",
                 "neutral_baseline_inputs": [
@@ -384,8 +410,9 @@ def run_performance_analysis(db: Session = Depends(get_db)):
                 "live_operational_score": live_score,
                 "rf_score": rf_score,
                 "rf_prediction": result["predicted_performance"],
-                "prediction_confidence":
+                "rf_prediction_confidence":
                     result["prediction_confidence"],
+                "assessment_confidence": assessment_confidence,
                 "model_version": result["model_version"],
                 "input_features": features,
             },
@@ -400,8 +427,9 @@ def run_performance_analysis(db: Session = Depends(get_db)):
             "rf_prediction":
                 result["predicted_performance"],
             "performance_score": performance_score,
-            "prediction_confidence":
+            "rf_prediction_confidence":
                 result["prediction_confidence"],
+            "assessment_confidence": assessment_confidence,
             "tasks_completed": completed_count,
             "tasks_pending": len(pending),
             "completion_rate": round(completion_rate, 2),
@@ -445,8 +473,9 @@ def run_performance_analysis(db: Session = Depends(get_db)):
         "data_note":
             "Final performance scores combine 70% live operational metrics "
             "with 30% Random Forest output. SHAP explains the Random Forest "
-            "component. Attendance and feedback remain neutral until those "
-            "data are collected.",
+            "component. RF confidence is shown separately from the "
+            "employee-specific assessment confidence. Attendance and feedback "
+            "remain neutral until those data are collected.",
     }
 
 
