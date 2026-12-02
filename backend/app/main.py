@@ -38,6 +38,7 @@ from app.api import employee_leaves
 from app.api import autonomous
 from app.api import task_progress
 from app.api import agent_decisions
+from app.api import work_tasks
 from app.autonomous_scheduler import autonomous_loop
 from app.api import employee_leaves
 from app.api import autonomous
@@ -79,6 +80,7 @@ app.include_router(employee_leaves.router)
 app.include_router(autonomous.router)
 app.include_router(task_progress.router)
 app.include_router(agent_decisions.router)
+app.include_router(work_tasks.router)
 app.include_router(employee_leaves.router)
 app.include_router(autonomous.router)
 app.include_router(work_dashboard.router)
