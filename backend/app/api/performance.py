@@ -155,9 +155,11 @@ def evaluate_employee_performance(
 @router.post("/run")
 def run_performance_analysis(db: Session = Depends(get_db)):
     """
-    Evaluate all active employees using current task/assignment data.
-    Features that are not yet collected by the application use neutral
-    baseline values and are explicitly marked as unavailable.
+    Evaluate every active employee from actual work-management data.
+
+    The application does not yet collect attendance or feedback, so those
+    three model inputs remain neutral. The remaining inputs are calculated
+    separately for each employee from their task history and workload.
     """
     employees = (
         db.query(Employee)
@@ -166,106 +168,193 @@ def run_performance_analysis(db: Session = Depends(get_db)):
     )
 
     evaluations = []
+
     for employee in employees:
         assignments = (
             db.query(TaskAssignment)
             .join(Task, Task.id == TaskAssignment.task_id)
             .filter(
                 TaskAssignment.employee_id == employee.id,
-                TaskAssignment.assignment_status == "Assigned",
                 Task.status.notin_(["Cancelled", "cancelled"]),
             )
             .all()
         )
 
-        tasks = [a.task for a in assignments]
-        completed = [t for t in tasks if str(t.status).lower() == "completed"]
-        now = datetime.now(timezone.utc)
+        tasks = [assignment.task for assignment in assignments]
+        completed = [
+            task for task in tasks
+            if str(task.status).lower() == "completed"
+        ]
+        pending = [
+            task for task in tasks
+            if str(task.status).lower() != "completed"
+        ]
 
+        now = datetime.now(timezone.utc)
         on_time = 0
         late = 0
+        overdue = 0
+
         for task in completed:
             if task.deadline:
                 deadline = task.deadline
                 if deadline.tzinfo is None:
                     deadline = deadline.replace(tzinfo=timezone.utc)
-                if (task.last_progress_at or now) <= deadline:
+
+                completion_time = task.last_progress_at
+                if completion_time is None:
+                    completion_time = now
+
+                if completion_time <= deadline:
                     on_time += 1
                 else:
                     late += 1
 
-        overdue_active = 0
-        for task in tasks:
-            if str(task.status).lower() != "completed" and task.deadline:
+        for task in pending:
+            if task.deadline:
                 deadline = task.deadline
                 if deadline.tzinfo is None:
                     deadline = deadline.replace(tzinfo=timezone.utc)
+
                 if deadline < now:
-                    overdue_active += 1
+                    overdue += 1
 
-        completion_timeliness = round((on_time / len(completed)) * 100, 2) if completed else 50.0
-        task_delays = round(((late + overdue_active) / max(len(tasks), 1)) * 100, 2)
-        punctuality_rate = round(max(0.0, 100.0 - task_delays), 2)
+        total_tasks = len(tasks)
+        completed_count = len(completed)
 
-        max_workload = max(employee.max_workload or 1, 1)
-        workload_balance = round(
-            max(0.0, min(100.0, 100.0 - ((employee.current_workload or 0) / max_workload) * 100.0)),
-            2,
+        # These are deliberately calculated per employee.
+        completion_rate = (
+            (completed_count / total_tasks) * 100
+            if total_tasks else 0.0
         )
 
+        task_completion_timeliness = (
+            (on_time / completed_count) * 100
+            if completed_count else 0.0
+        )
+
+        delayed_tasks = late + overdue
+        task_delays = (
+            (delayed_tasks / total_tasks) * 100
+            if total_tasks else 0.0
+        )
+
+        punctuality_rate = (
+            max(0.0, 100.0 - task_delays)
+            if total_tasks else 0.0
+        )
+
+        max_workload = max(employee.max_workload or 1, 1)
+        current_workload = max(employee.current_workload or 0, 0)
+
+        workload_balance = max(
+            0.0,
+            min(
+                100.0,
+                100.0 - (current_workload / max_workload) * 100.0,
+            ),
+        )
+
+        # No attendance/feedback tables exist in the application yet.
+        # Keep these as documented neutral values instead of inventing data.
+        attendance_consistency = 50.0
+        peer_feedback_score = 3.0
+        stakeholder_feedback_sentiment = 3.0
+
         features = {
-            "attendance_consistency": 50.0,
-            "task_completion_timeliness": completion_timeliness,
-            "peer_feedback_score": 3.0,
-            "stakeholder_feedback_sentiment": 3.0,
-            "task_delays": task_delays,
-            "punctuality_rate": punctuality_rate,
-            "workload_balance": workload_balance,
+            "attendance_consistency": attendance_consistency,
+            "task_completion_timeliness": round(
+                task_completion_timeliness, 2
+            ),
+            "peer_feedback_score": peer_feedback_score,
+            "stakeholder_feedback_sentiment":
+                stakeholder_feedback_sentiment,
+            "task_delays": round(task_delays, 2),
+            "punctuality_rate": round(punctuality_rate, 2),
+            "workload_balance": round(workload_balance, 2),
         }
 
         result = performance_agent.predict(features)
 
+        # Convert the model's probability distribution into a continuous
+        # score that can also be consumed by the Task Allocation Agent.
+        tier_values = {
+            "Excellent": 100.0,
+            "Satisfactory": 70.0,
+            "Needs Improvement": 40.0,
+        }
+
+        performance_score = round(
+            sum(
+                tier_values.get(str(tier), 50.0) * probability
+                for tier, probability
+                in result["class_probabilities"].items()
+            ),
+            2,
+        )
+
         record = Performance(
             employee_id=employee.id,
-            tasks_completed=len(completed),
-            tasks_pending=max(0, len(tasks) - len(completed)),
+            project_id=None,
+            tasks_completed=completed_count,
+            tasks_pending=len(pending),
             average_completion_time=None,
-            performance_score=None,
+            performance_score=performance_score,
             predicted_performance=result["predicted_performance"],
             model_explanation=json.dumps({
-                "feature_contributions": result["feature_contributions"],
-                "top_supporting_features": result["top_supporting_features"],
-                "top_opposing_features": result["top_opposing_features"],
+                "feature_contributions":
+                    result["feature_contributions"],
+                "top_supporting_features":
+                    result["top_supporting_features"],
+                "top_opposing_features":
+                    result["top_opposing_features"],
                 "base_value": result["base_value"],
-                "explanation_limitation": result["explanation_limitation"],
+                "explanation_limitation":
+                    result["explanation_limitation"],
             }),
             performance_metrics={
                 "input_features": features,
-                "source": "current_task_assignment_data",
-                "unavailable_inputs": [
+                "completion_rate": round(completion_rate, 2),
+                "completed_on_time": on_time,
+                "completed_late": late,
+                "overdue_active_tasks": overdue,
+                "current_workload": current_workload,
+                "max_workload": max_workload,
+                "class_probabilities":
+                    result["class_probabilities"],
+                "prediction_confidence":
+                    result["prediction_confidence"],
+                "model_version": result["model_version"],
+                "data_source": "live_employee_task_data",
+                "neutral_baseline_inputs": [
                     "attendance_consistency",
                     "peer_feedback_score",
                     "stakeholder_feedback_sentiment",
                 ],
-                "class_probabilities": result["class_probabilities"],
-                "prediction_confidence": result["prediction_confidence"],
-                "model_version": result["model_version"],
-                "data_limitation": result["data_limitation"],
+                "data_limitation":
+                    result["data_limitation"],
             },
             model_version=result["model_version"],
         )
+
         db.add(record)
         db.flush()
 
         db.add(AgentActivity(
             agent_name="Random Forest Performance Agent",
             activity_type="performance_evaluation",
-            description=f"Performance analysis completed for {employee.name}",
+            description=(
+                f"Performance analysis completed for "
+                f"{employee.name}"
+            ),
             employee_id=employee.id,
             activity_result={
                 "performance_record_id": record.id,
-                "predicted_performance": result["predicted_performance"],
-                "prediction_confidence": result["prediction_confidence"],
+                "predicted_performance":
+                    result["predicted_performance"],
+                "performance_score": performance_score,
+                "prediction_confidence":
+                    result["prediction_confidence"],
                 "model_version": result["model_version"],
                 "input_features": features,
             },
@@ -275,24 +364,42 @@ def run_performance_analysis(db: Session = Depends(get_db)):
         evaluations.append({
             "employee_id": employee.id,
             "employee_name": employee.name,
-            "predicted_performance": result["predicted_performance"],
-            "prediction_confidence": result["prediction_confidence"],
-            "top_supporting_features": result["top_supporting_features"],
-            "top_opposing_features": result["top_opposing_features"],
-            "tasks_completed": len(completed),
-            "tasks_pending": max(0, len(tasks) - len(completed)),
-            "data_note": "Attendance and feedback inputs are currently neutral baseline values because the system does not yet collect those fields.",
+            "predicted_performance":
+                result["predicted_performance"],
+            "performance_score": performance_score,
+            "prediction_confidence":
+                result["prediction_confidence"],
+            "tasks_completed": completed_count,
+            "tasks_pending": len(pending),
+            "completion_rate": round(completion_rate, 2),
+            "on_time_tasks": on_time,
+            "late_tasks": late,
+            "overdue_tasks": overdue,
+            "current_workload": current_workload,
+            "max_workload": max_workload,
+            "input_features": features,
+            "top_supporting_features":
+                result["top_supporting_features"],
+            "top_opposing_features":
+                result["top_opposing_features"],
+            "data_note":
+                "Task and workload features come from live system data. "
+                "Attendance and feedback are neutral because those data "
+                "are not yet collected.",
         })
 
     db.commit()
 
     high = sum(
-        1 for e in evaluations
-        if any(x in e["predicted_performance"].lower() for x in ["high", "excellent"])
+        1
+        for evaluation in evaluations
+        if evaluation["predicted_performance"] == "Excellent"
     )
+
     needs_attention = sum(
-        1 for e in evaluations
-        if any(x in e["predicted_performance"].lower() for x in ["low", "poor", "risk", "attention"])
+        1
+        for evaluation in evaluations
+        if evaluation["predicted_performance"] == "Needs Improvement"
     )
 
     return {
@@ -302,9 +409,12 @@ def run_performance_analysis(db: Session = Depends(get_db)):
         "needs_attention": needs_attention,
         "model_version": performance_agent.MODEL_VERSION,
         "evaluations": evaluations,
-        "data_note": "The Random Forest was trained on synthetic data. Current task metrics are used where available; attendance and feedback are neutral baselines until those data are collected.",
+        "data_note":
+            "Performance scores are probability-weighted outputs from "
+            "the Random Forest. Task and workload indicators are live "
+            "application data; attendance and feedback remain neutral "
+            "until those data are collected.",
     }
-
 
 
 @router.get("/history/{employee_id}")
