@@ -15,9 +15,11 @@ def sync_project_status(db: Session, project_id: int):
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project or project.status in ["On Hold", "Cancelled", "cancelled"]:
         return
-    task_count = db.query(Task).filter(Task.project_id == project_id).count()
+    active_task_filter = Task.status.notin_(["Cancelled", "cancelled"])
+    task_count = db.query(Task).filter(Task.project_id == project_id, active_task_filter).count()
     completed_count = db.query(Task).filter(
         Task.project_id == project_id,
+        active_task_filter,
         Task.status.in_(["Completed", "completed"])
     ).count()
     if task_count > 0 and completed_count == task_count:
