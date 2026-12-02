@@ -48,10 +48,21 @@ with engine.begin() as connection:
     connection.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS progress_percent DOUBLE PRECISION DEFAULT 0"))
     connection.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_progress_at TIMESTAMPTZ"))
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    monitor_task = asyncio.create_task(autonomous_loop())
+    yield
+    monitor_task.cancel()
+    try:
+        await monitor_task
+    except asyncio.CancelledError:
+        pass
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Agentic AI Work Management System",
     description="Autonomous multi-agent work management platform",
-    version="1.1.0"
+    version="1.2.0"
 )
 
 app.include_router(employee_router)
@@ -139,8 +150,3 @@ def system_status():
             "calendar_availability": "ready",
         },
     }
-
-
-@app.on_event("startup")
-async def start_autonomous_monitor():
-    asyncio.create_task(autonomous_loop())
