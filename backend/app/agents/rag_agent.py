@@ -24,6 +24,7 @@ class RAGAgent:
 
     CHUNK_SIZE = 800
     CHUNK_OVERLAP = 150
+    MIN_SIMILARITY = 0.25
 
     def __init__(self, db: Session):
         self.db = db
@@ -270,6 +271,9 @@ class RAGAgent:
         for chunk, distance in results:
 
             similarity = 1 - float(distance)
+
+            if similarity < self.MIN_SIMILARITY:
+                continue
 
             retrieved_chunks.append({
                 "chunk_id": chunk.id,
