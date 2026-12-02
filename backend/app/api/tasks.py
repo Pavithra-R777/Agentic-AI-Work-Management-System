@@ -98,6 +98,7 @@ def update_task(
         )
 
     update_data = task_data.model_dump(exclude_unset=True)
+    old_project_id = task.project_id
 
     if "project_id" in update_data:
         project = db.query(Project).filter(
@@ -113,6 +114,7 @@ def update_task(
     for key, value in update_data.items():
         setattr(task, key, value)
 
+    sync_project_status(db, old_project_id)
     sync_project_status(db, task.project_id)
     db.commit()
     db.refresh(task)
