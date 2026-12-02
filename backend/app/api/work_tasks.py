@@ -23,7 +23,7 @@ def work_tasks(db:Session=Depends(get_db)):
             "actual_hours":task.actual_hours,"progress_percent":task.progress_percent,"last_progress_at":task.last_progress_at,
             "assigned_employee":({"id":assignment.employee.id,"name":assignment.employee.name,"email":assignment.employee.email} if assignment and assignment.employee else None),
             "allocation_score":assignment.allocation_score if assignment else None,
-            "decision_reason":(activity.activity_result or {}).get("reason_context") or (activity.activity_result or {}).get("reason") if activity else None,
+            "decision_reason": (activity.activity_result or {}) if activity else None,
             "decision_agent":activity.agent_name if activity else None,
         })
     return output
