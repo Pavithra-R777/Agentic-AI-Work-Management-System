@@ -33,6 +33,7 @@ from app.api import knowledge_centre
 from app.api import auth
 from app.api import employee_leaves
 from app.api import autonomous
+from app.api import work_dashboard
 from app.agents.llm_agent import LLMAgent
 
 Base.metadata.create_all(bind=engine)
@@ -63,6 +64,7 @@ app.include_router(knowledge_centre.router)
 app.include_router(auth.router)
 app.include_router(employee_leaves.router)
 app.include_router(autonomous.router)
+app.include_router(work_dashboard.router)
 
 app.add_middleware(
     CORSMiddleware,
