@@ -469,88 +469,64 @@ class ProgressMonitoringAgent:
         overdue_count,
         now
     ):
-
         if not project.deadline:
-
             return {
                 "risk_level": "Unknown",
+                "hours_remaining": None,
                 "days_remaining": None,
                 "reason": "Project deadline is not defined.",
             }
 
-        project_deadline = project.deadline if isinstance(project.deadline, datetime) else datetime.combine(project.deadline, time.max)
+        project_deadline = (
+            project.deadline
+            if isinstance(project.deadline, datetime)
+            else datetime.combine(project.deadline, time.max)
+        )
         hours_remaining = (project_deadline - now).total_seconds() / 3600.0
-        days_remaining = int(hours_remaining // 24)
+        days_remaining = round(hours_remaining / 24.0, 2)
 
-        # Already past deadline
         if hours_remaining < 0:
-
             return {
                 "risk_level": "Critical",
+                "hours_remaining": round(hours_remaining, 2),
                 "days_remaining": days_remaining,
                 "reason": "Project deadline has already passed.",
             }
 
-        # Existing overdue tasks
         if overdue_count > 0:
-
-            if hours_remaining <= 168:
-
-                return {
-                    "risk_level": "Critical",
-                    "days_remaining": days_remaining,
-                    "reason": (
-                        "Overdue tasks exist and the "
-                        "project deadline is approaching."
-                    ),
-                }
-
             return {
-                "risk_level": "High",
+                "risk_level": "Critical" if hours_remaining <= 168 else "High",
+                "hours_remaining": round(hours_remaining, 2),
                 "days_remaining": days_remaining,
-                "reason": (
-                    "One or more project tasks are overdue."
-                ),
+                "reason": "One or more project tasks are overdue.",
             }
 
-        # Deadline is very close with low progress
-        if days_remaining <= 7:
-
+        if hours_remaining <= 168:
             if completion_percentage < 80:
-
                 return {
                     "risk_level": "High",
+                    "hours_remaining": round(hours_remaining, 2),
                     "days_remaining": days_remaining,
-                    "reason": (
-                        "The deadline is within one week "
-                        "and project completion is below 80%."
-                    ),
+                    "reason": "The deadline is within one week and project completion is below 80%.",
                 }
-
             return {
                 "risk_level": "Medium",
+                "hours_remaining": round(hours_remaining, 2),
                 "days_remaining": days_remaining,
-                "reason": (
-                    "The deadline is approaching."
-                ),
+                "reason": "The deadline is approaching.",
             }
 
-        # Longer deadline but low progress
-        if hours_remaining <= 720:
-
-            if completion_percentage < 50:
-
-                return {
-                    "risk_level": "Medium",
-                    "days_remaining": days_remaining,
-                    "reason": (
-                        "Project progress is below 50% "
-                        "with less than 30 days remaining."
-                    ),
-                }
+        if hours_remaining <= 720 and completion_percentage < 50:
+            return {
+                "risk_level": "Medium",
+                "hours_remaining": round(hours_remaining, 2),
+                "days_remaining": days_remaining,
+                "reason": "Project progress is below 50% with less than 30 days remaining.",
+            }
 
         return {
             "risk_level": "Low",
+            "hours_remaining": round(hours_remaining, 2),
             "days_remaining": days_remaining,
             "reason": "Project progress is currently within acceptable limits.",
         }
