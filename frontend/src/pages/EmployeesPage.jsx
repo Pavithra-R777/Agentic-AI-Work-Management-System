@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Users, Plus, Trash2, Mail, Briefcase, AlertCircle } from 'lucide-react'
+import { Users, Plus, Pencil, UserX, Mail, Briefcase, AlertCircle } from 'lucide-react'
 import { apiRequest } from '../api/client'
 
 export default function EmployeesPage({ employees, onRefresh }) {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -49,6 +50,27 @@ export default function EmployeesPage({ employees, onRefresh }) {
       setError(err.message || 'Failed to add employee')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleEdit(emp) {
+    const name = window.prompt('Employee name', emp.name || '')
+    if (name === null) return
+    const department = window.prompt('Department', emp.department || '')
+    if (department === null) return
+    const skills = window.prompt('Skills (comma-separated)', emp.skills || '')
+    if (skills === null) return
+    try {
+      setEditingId(emp.id)
+      await apiRequest('/employees/' + emp.id, {
+        method: 'PUT',
+        body: JSON.stringify({ name: name.trim(), department: department.trim() || null, skills: skills.trim() || null }),
+      })
+      await onRefresh()
+    } catch (err) {
+      setError(err.message || 'Failed to update employee')
+    } finally {
+      setEditingId(null)
     }
   }
 
@@ -212,13 +234,16 @@ export default function EmployeesPage({ employees, onRefresh }) {
                         <Mail size={12} /> {emp.email}
                       </p>
                     </div>
-                    <button
-                      onClick={() => handleDelete(emp.id)}
-                      className="text-slate-500 hover:text-red-400 transition"
-                      title="Delete employee"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => handleEdit(emp)} disabled={editingId === emp.id} className="text-slate-500 hover:text-cyan-400 transition" title="Edit employee">
+                        <Pencil size={15} />
+                      </button>
+                      {emp.employment_status !== 'Resigned' && (
+                        <button onClick={() => handleDelete(emp.id)} className="text-slate-500 hover:text-red-400 transition" title="Mark as resigned and reallocate active tasks">
+                          <UserX size={16} />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between mt-3 text-xs">
@@ -227,12 +252,14 @@ export default function EmployeesPage({ employees, onRefresh }) {
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded ${
-                        emp.availability
+                        emp.employment_status === 'Resigned'
+                          ? 'bg-red-500/10 text-red-400'
+                          : emp.availability
                           ? 'bg-emerald-500/10 text-emerald-400'
                           : 'bg-amber-500/10 text-amber-400'
                       }`}
                     >
-                      {emp.availability ? 'Available' : 'Busy'}
+                      {emp.employment_status === 'Resigned' ? 'Resigned' : emp.availability ? 'Available' : 'Busy'}
                     </span>
                   </div>
 
