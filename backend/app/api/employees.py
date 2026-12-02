@@ -104,58 +104,67 @@ def update_employee(
     db.refresh(employee)
 
     return employee
-# Delete an employee
+# Deactivate an employee instead of physically deleting historical records
 @router.delete("/{employee_id}")
 def delete_employee(
     employee_id: int,
     db: Session = Depends(get_db)
 ):
-    employee = db.query(Employee).filter(
-        Employee.id == employee_id
-    ).first()
-
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
-        raise HTTPException(
-            status_code=404,
-            detail="Employee not found"
-        )
+        raise HTTPException(status_code=404, detail="Employee not found")
 
-    related_records = [
-        db.query(TaskAssignment).filter(
-            TaskAssignment.employee_id == employee_id
-        ).first(),
+    employee.employment_status = "Resigned"
+    employee.availability = False
 
-        db.query(Performance).filter(
-            Performance.employee_id == employee_id
-        ).first(),
+    active_assignments = db.query(TaskAssignment).filter(
+        TaskAssignment.employee_id == employee_id,
+        TaskAssignment.assignment_status.in_(["Assigned", "In Progress"])
+    ).all()
 
-        db.query(Notification).filter(
-            Notification.employee_id == employee_id
-        ).first(),
+    from app.agents.task_allocation_agent import EpsilonGreedyTaskAllocationAgent
+    allocation_agent = EpsilonGreedyTaskAllocationAgent()
 
-        db.query(AgentActivity).filter(
-            AgentActivity.employee_id == employee_id
-        ).first()
-    ]
+    for assignment in active_assignments:
+        try:
+            result = allocation_agent.allocate_task(
+                db,
+                assignment.task_id,
+                exclude_employee_ids={employee_id},
+                force_reallocation=True,
+                reason_context={
+                    "trigger": "employee_resigned",
+                    "previous_employee_id": employee_id,
+                    "reason": "Employee marked as Resigned",
+                },
+            )
+            assignment.assignment_status = "Reallocated"
+            if (employee.current_workload or 0) > 0:
+                employee.current_workload -= 1
+            new_id = result["assigned_employee"]["id"]
+            db.add(Notification(
+                employee_id=new_id,
+                title="Task reassigned automatically",
+                message=f"Task '{assignment.task.title}' was reassigned because {employee.name} is no longer active.",
+                notification_type="Autonomous Reallocation",
+                is_read=False,
+            ))
+        except Exception as exc:
+            db.add(AgentActivity(
+                agent_name="Decision Agent",
+                activity_type="reallocation_failed",
+                description=f"Could not reallocate task '{assignment.task.title}' after {employee.name} was marked Resigned",
+                task_id=assignment.task_id,
+                employee_id=employee_id,
+                project_id=assignment.task.project_id,
+                activity_result={"decision":"REALLOCATE_TASK","error":str(exc),"trigger":"employee_resigned"},
+                status="Failed",
+            ))
 
-    if any(related_records):
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot delete employee because related records exist"
-        )
-    managed_project = db.query(Project).filter(
-    Project.manager_id == employee_id
-    ).first()
-
-    if managed_project:
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot delete employee because they manage a project"
-        )
-    db.delete(employee)
     db.commit()
-
     return {
-        "message": "Employee deleted successfully",
-        "employee_id": employee_id
+        "message": "Employee marked as Resigned. Active tasks were reallocation-checked.",
+        "employee_id": employee_id,
+        "status": "Resigned",
+        "tasks_checked": len(active_assignments),
     }
