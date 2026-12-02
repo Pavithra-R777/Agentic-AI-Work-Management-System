@@ -56,7 +56,7 @@ class AutonomousMonitorAgent:
                 TaskAssignment.assignment_status.in_(["Assigned","In Progress"])
             ).order_by(TaskAssignment.assigned_at.desc()).first()
             employee_id=assignment.employee_id if assignment else None
-            calendar_conflict=bool(employee_id and not TimeAwareness.available_for_task(self.db,employee_id,task))
+            calendar_conflict=bool(employee_id and (not assignment.employee.availability or assignment.employee.employment_status != "Active" or not TimeAwareness.available_for_task(self.db,employee_id,task)))
             stagnant=bool(
                 progress < 100 and (
                     (task.last_progress_at and task.last_progress_at < now-timedelta(days=2)) or
