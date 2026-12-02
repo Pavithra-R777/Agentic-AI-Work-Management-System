@@ -10,3 +10,4 @@ class EmployeeUpdate(BaseModel):
     availability: Optional[bool] = None
     current_workload: Optional[int] = None
     max_workload: Optional[int] = None
+    employment_status: Optional[str] = None
