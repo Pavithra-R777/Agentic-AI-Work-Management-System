@@ -7,6 +7,7 @@ from app.models.task_assignment import TaskAssignment
 from app.models.employee import Employee
 from app.models.agent_activity import AgentActivity
 from app.schemas.task import TaskProgressUpdate
+from app.api.tasks import sync_project_status
 
 router=APIRouter(prefix="/tasks",tags=["Task Progress"])
 
@@ -31,5 +32,6 @@ def update_progress(task_id:int,payload:TaskProgressUpdate,db:Session=Depends(ge
         task.status="In Progress"
         if active: active.assignment_status="In Progress"
     db.add(AgentActivity(agent_name="Progress Monitoring Agent",activity_type="progress_update",description=f"Task '{task.title}' progress updated to {payload.progress_percent:.0f}%",task_id=task.id,employee_id=employee_id,project_id=task.project_id,activity_result={"progress_percent":payload.progress_percent,"actual_hours":task.actual_hours},status="Completed"))
+    sync_project_status(db, task.project_id)
     db.commit()
     return {"task_id":task.id,"progress_percent":task.progress_percent,"status":task.status,"last_progress_at":task.last_progress_at}
