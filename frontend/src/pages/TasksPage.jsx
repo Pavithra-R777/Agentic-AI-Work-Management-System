@@ -9,6 +9,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [details, setDetails] = useState([])
+  const [progressDraft, setProgressDraft] = useState({})
   const [expanded, setExpanded] = useState({})
   const [form, setForm] = useState({
     title: '', description: '', project_id: projects[0]?.id ? String(projects[0].id) : '',
@@ -89,19 +90,23 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
     }
   }
 
-  async function updateEmployeeTask(task, status) {
+  async function updateEmployeeProgress(task) {
+    const employee = employees.find(e => e.email?.toLowerCase() === currentUser?.email?.toLowerCase())
+    if (!employee) return setError('Your employee profile was not found.')
+    const progress = Number(progressDraft[task.id] ?? task.progress_percent ?? 0)
     try {
-      await apiRequest('/tasks/' + task.id, {
-        method: 'PUT',
+      await apiRequest('/tasks/' + task.id + '/progress', {
+        method: 'POST',
         body: JSON.stringify({
-          status,
+          progress_percent: progress,
           actual_hours: task.actual_hours || 0,
+          employee_email: employee.email,
         }),
       })
       await onRefresh()
       await loadDetails()
     } catch (err) {
-      setError(err.message || 'Could not update task')
+      setError(err.message || 'Could not update task progress')
     }
   }
 
@@ -184,6 +189,7 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                             <div className="flex flex-wrap gap-2 mt-3 text-xs">
                               <span className="px-2 py-1 rounded bg-slate-800 text-slate-300">{task.priority || 'Medium'}</span>
                               <span className="px-2 py-1 rounded bg-slate-800 text-slate-300">{task.status || 'Pending'}</span>
+                              <span className="px-2 py-1 rounded bg-slate-800 text-slate-300">Progress: {Number(task.progress_percent || 0).toFixed(0)}%</span>
                               <span className="px-2 py-1 rounded bg-slate-800 text-slate-300 flex items-center gap-1"><Clock size={11} /> Deadline: {task.deadline || 'Not set'}</span>
                             </div>
                           </div>
@@ -205,10 +211,11 @@ export default function TasksPage({ tasks, projects, employees, currentUser, onR
                             </button>
                           )}
                           {employeeCanEdit && task.status !== 'Completed' && (
-                            <>
-                              <button onClick={() => updateEmployeeTask(task, 'In Progress')} className="text-xs px-3 py-2 rounded-md bg-cyan-500/10 text-cyan-300">Start / Update Progress</button>
-                              <button onClick={() => updateEmployeeTask(task, 'Completed')} className="text-xs px-3 py-2 rounded-md bg-emerald-500/10 text-emerald-300">Mark Completed</button>
-                            </>
+                            <div className="flex items-center gap-2">
+                              <input type="number" min="0" max="100" value={progressDraft[task.id] ?? task.progress_percent ?? 0} onChange={e => setProgressDraft({...progressDraft,[task.id]:e.target.value})} className="w-20 bg-slate-900 border border-slate-700 rounded-md px-2 py-2 text-xs text-white" />
+                              <span className="text-xs text-slate-500">%</span>
+                              <button onClick={() => updateEmployeeProgress(task)} className="text-xs px-3 py-2 rounded-md bg-cyan-500/10 text-cyan-300">Update Progress</button>
+                            </div>
                           )}
                           {currentUser?.role !== 'employee' && (
                             <button onClick={() => handleDelete(task.id)} className="text-slate-500 hover:text-red-400 p-1"><Trash2 size={15} /></button>
