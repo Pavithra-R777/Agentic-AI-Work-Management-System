@@ -13,7 +13,27 @@ class AutonomousMonitorAgent:
         self.allocation_agent=EpsilonGreedyTaskAllocationAgent()
 
     def _notify(self, employee_id, title, message, notification_type):
-        self.db.add(Notification(employee_id=employee_id,title=title,message=message,notification_type=notification_type,is_read=False))
+        if not employee_id:
+            return
+        recent = self.db.query(Notification).filter(
+            Notification.employee_id == employee_id,
+            Notification.title == title,
+            Notification.notification_type == notification_type,
+            Notification.is_read.is_(False),
+        ).order_by(Notification.created_at.desc()).first()
+        if recent:
+            return
+        self.db.add(Notification(
+            employee_id=employee_id,
+            title=title,
+            message=message,
+            notification_type=notification_type,
+            is_read=False,
+        ))
+
+    def _notify_manager(self, task, title, message):
+        manager_id = task.project.manager_id if task.project else None
+        self._notify(manager_id, title, message, "Autonomous Manager Alert")
 
     def _recent_activity(self, task_id, activity_type, hours):
         cutoff=datetime.now()-timedelta(hours=hours)
@@ -73,6 +93,7 @@ class AutonomousMonitorAgent:
                     new_id=result["assigned_employee"]["id"]
                     self._notify(old_id,"Task automatically reallocated",f"Task '{task.title}' was reallocated by the autonomous system because the current assignment became high risk.","Autonomous Reallocation")
                     self._notify(new_id,"New task assigned automatically",f"Task '{task.title}' was assigned to you by the autonomous system after risk analysis.","Autonomous Assignment")
+                    self._notify_manager(task,"Task automatically reallocated",f"Task '{task.title}' was reallocated from {old_name} to {result['assigned_employee']['name']} after autonomous risk analysis.")
                     self.db.add(AgentActivity(
                         agent_name="Decision Agent",activity_type="autonomous_reallocation",
                         description=f"Reallocated '{task.title}' from {old_name} to {result['assigned_employee']['name']}",
@@ -83,5 +104,6 @@ class AutonomousMonitorAgent:
                     reallocations+=1
                 except Exception as exc:
                     self.db.add(AgentActivity(agent_name="Decision Agent",activity_type="reallocation_failed",description=f"Autonomous reallocation failed for '{task.title}'",task_id=task.id,employee_id=employee_id,project_id=task.project_id,activity_result={"decision":"REALLOCATE_TASK","error":str(exc),"reason":risk},status="Failed"))
+                    self._notify_manager(task,"Manager action required",f"Task '{task.title}' could not be automatically reallocated. No suitable available employee was found. Please review the task assignment.")
         self.db.commit()
         return {"analyzed_tasks":analyzed,"warnings":warnings,"reallocations":reallocations,"checked_at":now.isoformat()}
