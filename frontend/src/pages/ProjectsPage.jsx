@@ -221,6 +221,15 @@ export default function ProjectsPage({ projects, employees, onRefresh }) {
                 <p className="text-xs text-slate-400 mt-2">
                   {project.description || 'No description provided.'}
                 </p>
+                <div className="mt-4">
+                  <div className="flex justify-between text-xs mb-1.5">
+                    <span className="text-slate-500">Task completion</span>
+                    <span className="text-slate-300">{project.completed_task_count || 0} / {project.task_count || 0} tasks ({Number(project.progress_percent || 0).toFixed(0)}%)</span>
+                  </div>
+                  <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${Number(project.progress_percent || 0)}%` }} />
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-2 pt-3 border-t border-slate-800 text-xs">
