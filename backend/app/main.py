@@ -47,6 +47,7 @@ Base.metadata.create_all(bind=engine)
 with engine.begin() as connection:
     connection.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS progress_percent DOUBLE PRECISION DEFAULT 0"))
     connection.execute(text("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_progress_at TIMESTAMPTZ"))
+    connection.execute(text("ALTER TABLE employees ADD COLUMN IF NOT EXISTS employment_status VARCHAR(30) DEFAULT 'Active'"))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
