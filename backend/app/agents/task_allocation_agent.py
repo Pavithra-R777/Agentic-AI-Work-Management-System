@@ -10,6 +10,7 @@ from app.models.task import Task
 from app.models.task_assignment import TaskAssignment
 from app.models.performance import Performance
 from app.models.agent_activity import AgentActivity
+from app.agents.time_awareness import TimeAwareness
 
 
 class EpsilonGreedyTaskAllocationAgent:
@@ -130,7 +131,14 @@ class EpsilonGreedyTaskAllocationAgent:
             "weighted_score": round(weighted_score, 4)
         }
 
-    def allocate_task(self, db: Session, task_id: int) -> dict[str, Any]:
+    def allocate_task(
+        self,
+        db: Session,
+        task_id: int,
+        exclude_employee_ids: set[int] | None = None,
+        force_reallocation: bool = False,
+        reason_context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
 
         task = db.query(Task).filter(Task.id == task_id).first()
 
@@ -153,7 +161,7 @@ class EpsilonGreedyTaskAllocationAgent:
             .first()
         )
 
-        if existing_assignment:
+        if existing_assignment and not force_reallocation:
             raise ValueError(
                 "This task already has an active assignment"
             )
@@ -164,11 +172,13 @@ class EpsilonGreedyTaskAllocationAgent:
             .all()
         )
 
+        excluded = exclude_employee_ids or set()
         eligible_employees = [
             employee
             for employee in employees
-            if (employee.current_workload or 0)
-            < (employee.max_workload or 0)
+            if employee.id not in excluded
+            and (employee.current_workload or 0) < (employee.max_workload or 0)
+            and TimeAwareness.available_for_task(db, employee.id, task)
         ]
 
         if not eligible_employees:
@@ -228,6 +238,7 @@ class EpsilonGreedyTaskAllocationAgent:
                 "selected_employee_id": selected_employee.id,
                 "allocation_score": selected_score,
                 "score_breakdown": selected["score_details"],
+                "reason_context": reason_context or {},
                 "candidate_scores": [
                     {
                         "employee_id": item["employee"].id,
@@ -262,6 +273,15 @@ class EpsilonGreedyTaskAllocationAgent:
             "allocation_score": selected_score,
             "selection_strategy": selection_strategy,
             "score_breakdown": selected["score_details"],
+            "candidate_scores": [
+                {
+                    "employee_id": item["employee"].id,
+                    "employee_name": item["employee"].name,
+                    "scores": item["score_details"]
+                }
+                for item in employee_scores
+            ],
+            "reason_context": reason_context or {},
             "epsilon": self.epsilon
         }
 
