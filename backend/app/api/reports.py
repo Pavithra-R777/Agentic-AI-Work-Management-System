@@ -48,25 +48,41 @@ def get_reports_summary(db: Session = Depends(get_db)):
     # ---------------------------------------------------------
     # TASK SUMMARY
     # ---------------------------------------------------------
-    total_tasks = db.query(func.count(Task.id)).scalar() or 0
+    active_task_filter = func.lower(Task.status) != "cancelled"
+
+    total_tasks = (
+        db.query(func.count(Task.id))
+        .filter(active_task_filter)
+        .scalar()
+        or 0
+    )
 
     completed_tasks = (
         db.query(func.count(Task.id))
-        .filter(func.lower(Task.status) == "completed")
+        .filter(
+            func.lower(Task.status) == "completed",
+            active_task_filter,
+        )
         .scalar()
         or 0
     )
 
     pending_tasks = (
         db.query(func.count(Task.id))
-        .filter(func.lower(Task.status) == "pending")
+        .filter(
+            func.lower(Task.status) == "pending",
+            active_task_filter,
+        )
         .scalar()
         or 0
     )
 
     in_progress_tasks = (
         db.query(func.count(Task.id))
-        .filter(func.lower(Task.status) == "in progress")
+        .filter(
+            func.lower(Task.status) == "in progress",
+            active_task_filter,
+        )
         .scalar()
         or 0
     )
@@ -85,6 +101,7 @@ def get_reports_summary(db: Session = Depends(get_db)):
             Task.status,
             func.count(Task.id).label("count")
         )
+        .filter(active_task_filter)
         .group_by(Task.status)
         .all()
     )
@@ -105,6 +122,7 @@ def get_reports_summary(db: Session = Depends(get_db)):
             Task.priority,
             func.count(Task.id).label("count")
         )
+        .filter(active_task_filter)
         .group_by(Task.priority)
         .all()
     )
@@ -127,7 +145,11 @@ def get_reports_summary(db: Session = Depends(get_db)):
     for employee in employees:
         assigned_tasks = (
             db.query(func.count(TaskAssignment.id))
-            .filter(TaskAssignment.employee_id == employee.id)
+            .filter(
+                TaskAssignment.employee_id == employee.id,
+            )
+            .join(Task, Task.id == TaskAssignment.task_id)
+            .filter(active_task_filter)
             .scalar()
             or 0
         )
@@ -140,7 +162,8 @@ def get_reports_summary(db: Session = Depends(get_db)):
             )
             .filter(
                 TaskAssignment.employee_id == employee.id,
-                func.lower(Task.status) == "completed"
+                func.lower(Task.status) == "completed",
+                active_task_filter,
             )
             .scalar()
             or 0
